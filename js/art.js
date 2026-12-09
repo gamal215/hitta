@@ -6,6 +6,9 @@ export const TH = 32;          // ارتفاع البلاطة (القطر الر
 export const THICK = 12;       // سماكة الأرض
 export const TOP_MARGIN = 150; // مساحة فوق الخريطة للمآذن والنخل الطويل
 
+// اتجاه الشمس: -1 فجر (نور من الشمال الغربي)، 0 نص النهار، 1 عصر
+let curSun = 0.15;
+
 /* ------------------------------------------------------------------ نور --- */
 
 export const PRESETS = {
@@ -27,6 +30,7 @@ export const PRESETS = {
     trunk: '#8a6746',
     night: false,
     lamp: 0.1,
+    sunX: -0.85,
   },
   noon: {
     name: 'نهار',
@@ -46,6 +50,7 @@ export const PRESETS = {
     trunk: '#8d6a47',
     night: false,
     lamp: 0,
+    sunX: 0.15,
   },
   dusk: {
     name: 'عصر',
@@ -65,6 +70,7 @@ export const PRESETS = {
     trunk: '#7d5c3d',
     night: false,
     lamp: 0.35,
+    sunX: 0.9,
   },
   night: {
     name: 'ليل',
@@ -84,6 +90,7 @@ export const PRESETS = {
     trunk: '#4f3d2b',
     night: true,
     lamp: 1,
+    sunX: 0.0,
   },
 };
 
@@ -402,6 +409,36 @@ function walls(ctx, cx, cy, hw, height, pal, colors) {
   gr.addColorStop(1, shade(wallB, -46));
   poly(ctx, [[cx, top + hh], [cx + hw, top], [cx + hw, cy], [cx, cy + hh]], gr);
 
+  // لمسات فرشاة: الحيطة اللي في النور فيها خطوط فاتحة، والتانية أغمق
+  const rr = seeded(Math.round((cx + 500) * 37 + (cy + 500) * 91));
+  const leftWall = [[cx - hw, top], [cx, top + hh], [cx, cy + hh], [cx - hw, cy]];
+  const rightWall = [[cx, top + hh], [cx + hw, top], [cx + hw, cy], [cx, cy + hh]];
+  ctx.save();
+  poly(ctx, leftWall);
+  ctx.clip();
+  ctx.strokeStyle = 'rgba(255, 248, 228, .18)';
+  ctx.lineWidth = 1.5;
+  for (let i = 0; i < 6; i++) {
+    const yy = top + hh * 0.6 + rr() * height;
+    ctx.beginPath();
+    ctx.moveTo(cx - hw + rr() * 5, yy);
+    ctx.lineTo(cx - hw * 0.3 + rr() * 7, yy + 1.6);
+    ctx.stroke();
+  }
+  ctx.restore();
+  ctx.save();
+  poly(ctx, rightWall);
+  ctx.clip();
+  ctx.strokeStyle = 'rgba(52, 34, 20, .13)';
+  for (let i = 0; i < 6; i++) {
+    const yy = top + hh * 0.6 + rr() * height;
+    ctx.beginPath();
+    ctx.moveTo(cx + 2 + rr() * 6, yy);
+    ctx.lineTo(cx + hw - 2, yy + 1.6);
+    ctx.stroke();
+  }
+  ctx.restore();
+
   return { top, hh };
 }
 
@@ -615,7 +652,149 @@ function drawHouse(ctx, cx, cy, pal, rand, kind) {
     return { boats: { x: cx + 40, y: cy + 20 } };
   }
 
+  if (kind === 'market') {
+    // مظلة مخططة وسناديق خضار
+    const ay = cy - 13;
+    for (let i = 0; i < 6; i++) {
+      ctx.fillStyle = i % 2 ? '#f8f1df' : '#b8452f';
+      ctx.beginPath();
+      ctx.moveTo(cx + 1 + i * 4.4, ay - i * 2.1);
+      ctx.lineTo(cx + 1 + (i + 1) * 4.4, ay - (i + 1) * 2.1);
+      ctx.lineTo(cx + 1 + (i + 1) * 4.4, ay - (i + 1) * 2.1 + 6.5);
+      ctx.lineTo(cx + 1 + i * 4.4, ay - i * 2.1 + 6.5);
+      ctx.closePath();
+      ctx.fill();
+    }
+    for (const [bx, by, col] of [[cx + 9, cy + 3, '#c9762f'], [cx + 16, cy + 6, '#a85a2a']]) {
+      isoBox(ctx, bx, by, 4.5, 5, pal, { wallA: '#d8b070', wallB: '#b98d52' });
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.ellipse(bx, by - 6, 3.2, 1.7, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    return { lamps: lit ? [{ x: cx + 6, y: cy - 8, r: 16 }] : [] };
+  }
+
+  if (kind === 'oven') {
+    const ox = cx + 16;
+    const oy = cy + 6;
+    const g2 = ctx.createRadialGradient(ox - 3, oy - 9, 1, ox, oy - 4, 12);
+    g2.addColorStop(0, '#dcac7a');
+    g2.addColorStop(1, '#a87246');
+    ctx.fillStyle = g2;
+    ctx.beginPath();
+    ctx.ellipse(ox, oy - 2, 9, 8.5, 0, Math.PI, 0);
+    ctx.fill();
+    ctx.fillRect(ox - 9, oy - 2, 18, 4.5);
+    ctx.fillStyle = 'rgba(44, 24, 12, .78)';
+    ctx.beginPath();
+    ctx.ellipse(ox + 1, oy + 1, 3.2, 2.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    return { chimneys: [{ x: ox, y: oy - 13 }], lamps: [] };
+  }
+
+  if (kind === 'saqiya') {
+    const wx = cx + 19;
+    const wy = cy + 9;
+    ctx.strokeStyle = '#8a6034';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(wx - 8, wy + 6);
+    ctx.lineTo(wx, wy - 13);
+    ctx.lineTo(wx + 8, wy + 6);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(120, 90, 56, .5)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(wx - 8, wy + 6);
+    ctx.lineTo(wx + 8, wy + 6);
+    ctx.stroke();
+    return { wheels: [{ x: wx, y: wy - 4, r: 10 }], lamps: [] };
+  }
+
+  if (kind === 'tower') {
+    const tb = isoBox(ctx, cx - 2, cy - 2, 9, 50, pal, { wallA: '#e8cba4', wallB: '#c9a478' });
+    ctx.fillStyle = 'rgba(58, 38, 22, .55)';
+    for (let r = 0; r < 3; r++) {
+      for (let c2 = 0; c2 < 2; c2++) {
+        ctx.beginPath();
+        ctx.arc(cx - 6 + c2 * 5 + r * 1.6, tb.top + 8 + r * 7, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.fillStyle = shade(pal.roof, -6);
+    ctx.beginPath();
+    ctx.moveTo(cx - 11, tb.top + 2);
+    ctx.lineTo(cx - 2, tb.top - 12);
+    ctx.lineTo(cx + 7, tb.top + 2);
+    ctx.closePath();
+    ctx.fill();
+    return { lamps: [] };
+  }
+
+  if (kind === 'tent') {
+    const ty = cy + 2;
+    ctx.fillStyle = 'rgba(74, 55, 36, .92)';
+    ctx.beginPath();
+    ctx.moveTo(cx - 18, ty + 4);
+    ctx.quadraticCurveTo(cx - 10, ty - 16, cx, ty - 15);
+    ctx.quadraticCurveTo(cx + 11, ty - 15, cx + 18, ty + 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(240, 232, 214, .3)';
+    ctx.lineWidth = 1.1;
+    for (let i = -2; i <= 2; i++) {
+      ctx.beginPath();
+      ctx.moveTo(cx + i * 6, ty + 3);
+      ctx.lineTo(cx + i * 3, ty - 12);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = '#6d4a2c';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(cx, ty - 14);
+    ctx.lineTo(cx, ty - 20);
+    ctx.stroke();
+    return { lamps: lit ? [{ x: cx, y: ty - 6, r: 12 }] : [] };
+  }
+
   return { lamps: lit ? [{ x: cx - 5, y: lowerBox.top + 8, r: 14 }] : [] };
+}
+
+export function drawBridge(ctx, cx, cy, pal, rand) {
+  const top = cy + 2;
+  const h = 7;
+  // بلاطة الكوبري
+  const g = ctx.createLinearGradient(cx, top - TH / 2 - h, cx, top + TH / 2);
+  g.addColorStop(0, '#e6cfa9');
+  g.addColorStop(1, '#bfa079');
+  poly(ctx, diamond(cx, top - h), g);
+  // قوسين تحت البلاطة
+  ctx.fillStyle = 'rgba(28, 46, 54, .55)';
+  ctx.beginPath();
+  ctx.ellipse(cx - TW / 4, top + 1, TW / 7, TH / 4.6, 0, Math.PI, 0);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(cx + TW / 4, top + 1, TW / 7, TH / 4.6, 0, Math.PI, 0);
+  ctx.fill();
+  // درابزين على الحافتين
+  ctx.strokeStyle = '#9c7546';
+  ctx.lineWidth = 2.2;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(cx - TW / 2, top - h);
+  ctx.lineTo(cx, top - h - TH / 2);
+  ctx.lineTo(cx + TW / 2, top - h);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(120, 90, 56, .55)';
+  ctx.lineWidth = 1.4;
+  for (let i = 1; i < 4; i++) {
+    const t = i / 4;
+    ctx.beginPath();
+    ctx.moveTo(cx - TW / 2 + TW * t, top - h + (i <= 2 ? TH / 2 * t : TH / 2 * (1 - t)));
+    ctx.lineTo(cx - TW / 2 + TW * t, top - h + (i <= 2 ? TH / 2 * t : TH / 2 * (1 - t)) + 5);
+    ctx.stroke();
+  }
 }
 
 function drawPalm(ctx, cx, cy, pal, rand, scale = 1) {
@@ -689,10 +868,15 @@ function castShadow(ctx, cx, cy, w, alpha = 0.12) {
 }
 
 function shadow(ctx, cx, cy, w, alpha = 0.15) {
+  // الظل بيتطوّل ويميل حسب موضع الشمس
+  ctx.save();
+  ctx.translate(cx + curSun * w * 0.55, cy + 3);
+  ctx.rotate(curSun * 0.3);
   ctx.fillStyle = `rgba(40, 28, 16, ${alpha})`;
   ctx.beginPath();
-  ctx.ellipse(cx, cy + 3, w, w * 0.44, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 0, w * (0.9 + Math.abs(curSun) * 0.55), w * 0.42, 0, 0, Math.PI * 2);
   ctx.fill();
+  ctx.restore();
 }
 
 /* ------------------------------------------------------- رسم الخريطة كلها --- */
@@ -720,7 +904,7 @@ export function buildStatic(width, height, cells, preset) {
   ctx.scale(scale, scale);
   ctx.translate(-bounds.minX, -bounds.minY);
 
-  const movers = { sails: [], boats: [], chimneys: [], lamps: [] };
+  const movers = { sails: [], boats: [], chimneys: [], lamps: [], wheels: [] };
 
   const solid = (x, y) => {
     const row = cells[y];
@@ -751,6 +935,16 @@ export function buildStatic(width, height, cells, preset) {
       const { cx, cy } = tileCenter(x, y);
       const rand = seeded((x * 73856093) ^ (y * 19349663) ^ 0x9e3779b9);
 
+      if (cell.base === 'r' && cell.kind === 'bridge') {
+        drawWater(
+          ctx, cx, cy, pal,
+          { up: solid(x, y - 1), left: solid(x - 1, y), right: solid(x + 1, y) },
+          { frontLeft: false, frontRight: false },
+        );
+        drawBridge(ctx, cx, cy, pal, rand);
+        continue;
+      }
+
       if (cell.base === 'w') {
         drawWater(
           ctx, cx, cy, pal,
@@ -771,6 +965,8 @@ export function buildStatic(width, height, cells, preset) {
         if (extra?.sails) movers.sails.push(extra.sails);
         if (extra?.boats) movers.boats.push(extra.boats);
         if (extra?.lamps) movers.lamps.push(...extra.lamps);
+        if (extra?.wheels) movers.wheels.push(...extra.wheels);
+        if (extra?.chimneys) movers.chimneys.push(...extra.chimneys);
         if (cell.kind === 'h' || cell.kind === 'shop' || cell.kind === 'mill') {
           movers.chimneys.push({ x: cx + 7, y: cy - 30, seed: x * 31 + y * 17 });
         }
@@ -789,10 +985,56 @@ export function buildStatic(width, height, cells, preset) {
     }
   }
 
+  // انعكاس النخل والبيوت في المية
+  const waterList = [];
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const cell = cells[y][x];
+      if (cell && cell.base === 'w') waterList.push({ x, y });
+    }
+  }
+  if (waterList.length) {
+    const snap = document.createElement('canvas');
+    snap.width = canvas.width;
+    snap.height = canvas.height;
+    snap.getContext('2d').drawImage(canvas, 0, 0);
+    const sh = 40;
+    const clipDiamond = (cx, top) => {
+      const pts = diamond(cx, top);
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+      ctx.closePath();
+      ctx.clip();
+    };
+    for (const { x, y } of waterList) {
+      const { cx, cy } = tileCenter(x, y);
+      const top = cy + 3;
+      const sx = (cx - TW / 2 - bounds.minX) * scale;
+      const sy = (top - sh - bounds.minY) * scale;
+      if (sx < 0 || sy < 0) continue;
+
+      ctx.save();
+      clipDiamond(cx, top);
+      ctx.globalAlpha = 0.34;
+      ctx.translate(cx, top);
+      ctx.scale(1, -1);
+      ctx.drawImage(snap, sx, sy, TW * scale, sh * scale, -TW / 2, -sh, TW, sh);
+      ctx.restore();
+
+      ctx.save();
+      clipDiamond(cx, top);
+      ctx.globalAlpha = 0.16;
+      ctx.fillStyle = pal.waterDeep;
+      ctx.fillRect(cx - TW / 2, top - TH / 2, TW, TH);
+      ctx.restore();
+    }
+  }
+
   // نحوّل مواضع المتحركات لمساحة الكانفس المخزّن نفسه
   const dx = -bounds.minX;
   const dy = -bounds.minY;
-  for (const list of [movers.sails, movers.boats, movers.chimneys, movers.lamps]) {
+  for (const list of [movers.sails, movers.boats, movers.chimneys, movers.lamps, movers.wheels]) {
     for (const item of list) {
       item.x += dx;
       item.y += dy;
@@ -910,6 +1152,21 @@ export function drawSky(ctx, w, h, preset) {
   g.addColorStop(1, pal.sky[1]);
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, w, h);
+
+  // هالة الشمس في ناحية اتجاه النور
+  const sx = w * (0.5 + (pal.sunX || 0) * 0.36);
+  const sy = h * (pal.night ? 0.2 : 0.14);
+  const rg = ctx.createRadialGradient(sx, sy, 0, sx, sy, Math.max(w, h) * 0.6);
+  rg.addColorStop(0, pal.night ? 'rgba(190, 210, 255, .22)' : 'rgba(255, 236, 190, .5)');
+  rg.addColorStop(1, 'rgba(255, 236, 190, 0)');
+  ctx.fillStyle = rg;
+  ctx.fillRect(0, 0, w, h);
+  if (!pal.night) {
+    ctx.fillStyle = 'rgba(255, 248, 220, .8)';
+    ctx.beginPath();
+    ctx.arc(sx, sy, Math.min(w, h) * 0.045, 0, Math.PI * 2);
+    ctx.fill();
+  }
 }
 
 export function drawHaze(ctx, w, h, preset) {
@@ -923,6 +1180,29 @@ export function drawVignette(ctx, w, h, preset) {
   g.addColorStop(1, PRESETS[preset].shade);
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, w, h);
+}
+
+export function drawWheel(ctx, cx, cy, angle, r) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(angle);
+  ctx.strokeStyle = '#8a6034';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.stroke();
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r * 0.62);
+    ctx.stroke();
+    ctx.fillStyle = i % 2 ? '#b98a52' : '#a1733f';
+    ctx.beginPath();
+    ctx.ellipse(Math.cos(a) * r, Math.sin(a) * r * 0.62, 2.4, 1.6, a, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
 }
 
 export function drawSail(ctx, cx, cy, angle, r) {
