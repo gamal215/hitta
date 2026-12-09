@@ -125,9 +125,23 @@ function spawnWalkers() {
   }
 
   spawnLife();
+  spawnChickens();
+
+  // كام كارو حمار يمشي على الطرق
+  const carts = Math.min(2, Math.floor(roads.length / 8));
+  for (let i = 0; i < carts; i++) {
+    const spot = roads[Math.floor(Math.random() * roads.length)];
+    const cart = {
+      fx: spot.x, fy: spot.y, tx: spot.x, ty: spot.y, px: spot.x, py: spot.y,
+      speed: 0.26 + Math.random() * 0.12, phase: Math.random() * 6,
+      coat: '#8b7a63', cart: true,
+    };
+    nextRoad(cart);
+    state.walkers.push(cart);
+  }
 
   state.puffs = [];
-  state.birds = Array.from({ length: 3 }, (_, i) => ({
+  state.birds = Array.from({ length: 6 }, (_, i) => ({
     x: -100 + i * 220,
     y: -60 - i * 24,
     vx: 8 + Math.random() * 6,
@@ -209,6 +223,33 @@ function spawnLife() {
   }
 }
 
+function spawnChickens() {
+  state.chickens = [];
+  const spots = [];
+  for (let y = 0; y < state.grid.length; y++) {
+    for (let x = 0; x < state.grid[0].length; x++) {
+      const k = tileKind(x, y);
+      if (k !== 'p' && k !== 't' && k !== 'f') continue;
+      const nearHouse = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => tileKind(x + dx, y + dy) === 'h');
+      if (nearHouse) spots.push({ x, y });
+    }
+  }
+  if (!spots.length) return;
+  const n = Math.min(9, Math.max(3, Math.round(spots.length * 0.5)));
+  for (let i = 0; i < n; i++) {
+    const spot = spots[Math.floor(Math.random() * spots.length)];
+    state.chickens.push({
+      x: spot.x + (Math.random() - 0.5) * 0.8,
+      y: spot.y + (Math.random() - 0.5) * 0.8,
+      hx: spot.x,
+      hy: spot.y,
+      phase: Math.random() * 6,
+      wait: Math.random() * 2,
+      kind: Math.random() > 0.82 ? 'rooster' : 'hen',
+    });
+  }
+}
+
 function nextAnimalStep(animal) {
   const spec = ANIMALS[animal.kind];
   const options = [];
@@ -268,6 +309,19 @@ function updateLife(dt) {
       boat.phase += dt * 2.2;
       boat.bob += dt * 1.6;
     }
+  }
+
+  // فراخ بتلقط في حوش البيوت
+  for (const hen of state.chickens || []) {
+    hen.phase += dt * 6;
+    hen.wait -= dt;
+    if (hen.wait <= 0) {
+      hen.wait = 0.8 + Math.random() * 2.4;
+      hen.hx += (Math.random() - 0.5) * 1.4;
+      hen.hy += (Math.random() - 0.5) * 1.4;
+    }
+    hen.x += (hen.hx - hen.x) * Math.min(1, dt * 2.4);
+    hen.y += (hen.hy - hen.y) * Math.min(1, dt * 2.4);
   }
 
   // نسمات ريح
@@ -332,8 +386,8 @@ function layout() {
 
 function tileFromPoint(px, py) {
   if (!statics) return null;
-  const ax = (px - view.ox) / view.scale + statics.bounds.minX;
-  const ay = (py - view.oy) / view.scale + statics.bounds.minY;
+  const ax = (px - view.ox - (view.driftX || 0)) / view.scale + statics.bounds.minX;
+  const ay = (py - view.oy - (view.driftY || 0)) / view.scale + statics.bounds.minY;
   const a = ax / (art.TW / 2);
   const b = (ay - art.TH / 2) / (art.TH / 2);
   const x = Math.round((a + b) / 2);
@@ -555,6 +609,17 @@ function updateFog(dt) {
   }
 }
 
+/* ------------------------------------------------------------ بذرة الصور --- */
+
+const seedParam = new URLSearchParams(location.search).get('seed');
+if (seedParam) {
+  let seed = Number(seedParam) || 7;
+  Math.random = () => {
+    seed = (seed * 1664525 + 1013904223) % 4294967296;
+    return seed / 4294967296;
+  };
+}
+
 /* ---------------------------------------------------------------- الحلقة --- */
 
 function update(dt) {
@@ -562,19 +627,6 @@ function update(dt) {
   updateFog(dt);
   updateLife(dt);
   sound.tickSound(dt);
-
-  for (const animal of state.animals) {
-    const { cx, cy } = art.tileCenter(animal.fx, animal.fy);
-    art.drawAnimal(ctx, cx + dx, cy + 4 + dy, animal.kind, animal.phase);
-  }
-
-  for (const boat of state.riverBoats) {
-    const { cx, cy } = art.tileCenter(boat.fx, boat.fy);
-    const bx = cx + dx;
-    const by = cy + 6 + dy;
-    art.drawWake(ctx, bx - boat.dx * 6, by + 2, boat.dx || 1, boat.phase);
-    art.drawBoat(ctx, bx, by, boat.bob);
-  }
 
   for (const walker of state.walkers) {
     const dx = walker.tx - walker.fx;
@@ -622,7 +674,7 @@ function render() {
   art.drawClouds(ctx, vw, vh, state.t, state.preset);
 
   ctx.save();
-  ctx.translate(view.ox, view.oy);
+  ctx.translate(view.ox + (view.driftX || 0), view.oy + (view.driftY || 0));
   ctx.scale(s, s);
 
   // الخريطة والطبقة المتحركة في نفس المساحة
@@ -630,18 +682,41 @@ function render() {
   const dy = -b.minY;
   ctx.drawImage(statics.canvas, 0, 0, b.w, b.h);
 
-  // لمعة المية
-  ctx.strokeStyle = 'rgba(255, 255, 255, .28)';
-  ctx.lineWidth = 2;
+  // خوص النخل بيتمايل
+  const palNow = art.PRESETS[state.preset];
+  for (const palm of statics.movers.palms) {
+    art.drawPalmCrown(ctx, palm, palNow, state.t);
+  }
+
+  // لمعة المية: طبقتين بتتحركوا في اتجاهين
   ctx.lineCap = 'round';
   for (const tile of state.waterTiles) {
     const { cx, cy } = art.tileCenter(tile.x, tile.y);
     const sx0 = cx + dx;
     const sy0 = cy + dy;
-    const wave = Math.sin(state.t * 1.4 + tile.seed) * 3;
+    const wave = Math.sin(state.t * 1.4 + tile.seed) * 4;
+    ctx.strokeStyle = 'rgba(255, 255, 255, .34)';
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(sx0 - 9 + wave, sy0 + 3);
-    ctx.quadraticCurveTo(sx0 - 3 + wave, sy0, sx0 + 3 + wave, sy0 + 3);
+    ctx.moveTo(sx0 - 10 + wave, sy0 + 3);
+    ctx.quadraticCurveTo(sx0 - 3 + wave, sy0 - 1, sx0 + 4 + wave, sy0 + 3);
+    ctx.stroke();
+    const wave2 = Math.cos(state.t * 1.1 + tile.seed * 1.7) * 5;
+    ctx.strokeStyle = 'rgba(255, 255, 255, .18)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(sx0 - 6 - wave2, sy0 + 9);
+    ctx.quadraticCurveTo(sx0 + 1 - wave2, sy0 + 6, sx0 + 8 - wave2, sy0 + 9);
+    ctx.stroke();
+  }
+
+  // رغاوي على حد الشط
+  for (const tile of statics.movers.water) {
+    const k = (Math.sin(state.t * 0.9 + tile.seed) + 1) * 0.5;
+    ctx.strokeStyle = `rgba(255, 255, 255, ${0.16 + k * 0.2})`;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(tile.x, tile.y + 12 + k * 1.2, 11 + k * 2, 2.4, 0, Math.PI * 0.15, Math.PI * 0.85);
     ctx.stroke();
   }
 
@@ -666,9 +741,31 @@ function render() {
 
   for (const puff of state.puffs) art.drawSmoke(ctx, puff.x, puff.y, puff.life, pal);
 
+  // حياة القرية: حيوانات ومراكب
+  for (const animal of state.animals) {
+    const { cx, cy } = art.tileCenter(animal.fx, animal.fy);
+    art.drawAnimal(ctx, cx + dx, cy + 4 + dy, animal.kind, animal.phase);
+  }
+
+  for (const boat of state.riverBoats) {
+    const { cx, cy } = art.tileCenter(boat.fx, boat.fy);
+    const bx = cx + dx;
+    const by = cy + 6 + dy;
+    art.drawWake(ctx, bx - boat.dx * 10, by + 2, boat.dx || 1, boat.phase);
+    art.drawBoat(ctx, bx, by, boat.bob);
+  }
+
   for (const walker of state.walkers) {
     const { cx, cy } = art.tileCenter(walker.fx, walker.fy);
-    art.drawWalker(ctx, cx + dx, cy - 2 + dy, walker.phase, walker.coat);
+    const ahead = art.tileCenter(walker.fx + (walker.tx - walker.fx) * 0.4, walker.fy + (walker.ty - walker.fy) * 0.4);
+    const dir = ahead.cx >= cx - 0.2 ? 1 : -1;
+    if (walker.cart) art.drawDonkeyCart(ctx, cx + dx, cy + 1 + dy, walker.phase, dir, walker.coat);
+    else art.drawWalker(ctx, cx + dx, cy - 2 + dy, walker.phase, walker.coat, dir);
+  }
+
+  for (const hen of state.chickens || []) {
+    const { cx, cy } = art.tileCenter(hen.x, hen.y);
+    art.drawChicken(ctx, cx + dx, cy + 2 + dy, hen.phase, hen.kind);
   }
 
   if (fog.active) art.drawFog(ctx, fog, state.preset);
@@ -691,6 +788,8 @@ function frame(now) {
   const dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016);
   last = now;
   update(dt);
+  view.driftX = Math.sin(state.t * 0.11) * 6 + Math.sin(state.t * 0.037) * 3;
+  view.driftY = Math.cos(state.t * 0.083) * 3.5;
   render();
   requestAnimationFrame(frame);
 }
@@ -881,8 +980,16 @@ function boot() {
   document.getElementById('timeLabel').textContent = PRESET_NAMES[state.preset];
   document.body.dataset.preset = state.preset;
   layout();
+  const framesParam = Number(new URLSearchParams(location.search).get('frames') || 0);
+  try {
+    for (let i = 0; i < framesParam; i++) update(1 / 60);
+  } catch (err) {
+    window.__err = (err && err.stack ? err.stack.split('\n').slice(0, 3).join(' | ') : String(err));
+    console.error(err);
+  }
+  if (framesParam) render();
   if (location.search.includes('debug')) {
-    document.title = `anim=${state.animals.length} boats=${state.riverBoats.length} walkers=${state.walkers.length} wind=${state.wind.length}`;
+    document.title = `err=${window.__err || 'none'} t=${state.t.toFixed(2)} w0=${state.walkers[0] ? state.walkers[0].fx.toFixed(2)+','+state.walkers[0].fy.toFixed(2) : 'x'} palms=${statics.movers.palms.length} p0=${statics.movers.palms[0] ? Math.round(statics.movers.palms[0].x)+','+Math.round(statics.movers.palms[0].y) : 'none'} anim=${state.animals.length} boats=${state.riverBoats.length} walkers=${state.walkers.length} wind=${state.wind.length}`;
   }
   requestAnimationFrame(frame);
   setTimeout(() => document.body.classList.add('ready'), 60);

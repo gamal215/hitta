@@ -798,6 +798,7 @@ export function drawBridge(ctx, cx, cy, pal, rand) {
 }
 
 function drawPalm(ctx, cx, cy, pal, rand, scale = 1) {
+  // الجذع بس في الطبقة الثابتة… الخوص بيتحرك كل فريم
   const h = (30 + rand() * 12) * scale;
   const lean = (rand() - 0.5) * 12;
   ctx.strokeStyle = pal.trunk;
@@ -808,25 +809,48 @@ function drawPalm(ctx, cx, cy, pal, rand, scale = 1) {
   ctx.quadraticCurveTo(cx + lean * 0.4, cy - h * 0.55, cx + lean, cy - h);
   ctx.stroke();
 
-  const tipX = cx + lean;
-  const tipY = cy - h;
+  const fronds = [];
   for (let i = 0; i < 8; i++) {
     const a = -Math.PI * 1.0 + (i / 7) * Math.PI * 1.0;
-    const len = (15 + rand() * 6) * scale;
-    const ex = tipX + Math.cos(a) * len;
-    const ey = tipY + Math.sin(a) * len * 0.58;
-    ctx.strokeStyle = i % 2 ? pal.frond[0] : pal.frond[1];
-    ctx.lineWidth = 3.4 * scale;
+    fronds.push({ a, len: (15 + rand() * 6) * scale, odd: i % 2, bend: 2 + rand() * 3 });
+  }
+  const palm = {
+    x: cx + lean,
+    y: cy - h,
+    scale,
+    fronds,
+    seed: rand() * 9,
+    dates: [
+      { dx: 2, dy: 3 },
+      { dx: 3.6, dy: 4 },
+      { dx: 5.2, dy: 5 },
+    ],
+  };
+  if (typeof moversRef === 'object' && moversRef) moversRef.palms.push(palm);
+  return palm;
+}
+
+// خوص النخل بيتمايل مع الهوا (بيترسم كل فريم)
+export function drawPalmCrown(ctx, palm, pal, t) {
+  const sway = Math.sin(t * 1.15 + palm.seed) * 2.4 + Math.sin(t * 2.7 + palm.seed * 1.6) * 0.9;
+  const tipX = palm.x;
+  const tipY = palm.y;
+  for (const f of palm.fronds) {
+    const droop = Math.abs(Math.cos(f.a)) * sway * 0.5;
+    const ex = tipX + Math.cos(f.a) * f.len + sway * (0.45 + Math.abs(Math.cos(f.a)));
+    const ey = tipY + Math.sin(f.a) * f.len * 0.58 + droop + Math.abs(sway) * 0.25;
+    ctx.strokeStyle = f.odd ? pal.frond[0] : pal.frond[1];
+    ctx.lineWidth = 3.4 * palm.scale;
+    ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(tipX, tipY);
-    ctx.quadraticCurveTo((tipX + ex) / 2 + 2, (tipY + ey) / 2 - 6 * scale, ex, ey);
+    ctx.quadraticCurveTo((tipX + ex) / 2 + 2, (tipY + ey) / 2 - 6 * palm.scale + droop * 0.5, ex, ey);
     ctx.stroke();
   }
-  // بلح
   ctx.fillStyle = '#b4652f';
-  for (let i = 0; i < 3; i++) {
+  for (const d of palm.dates) {
     ctx.beginPath();
-    ctx.arc(tipX + 2 + i * 1.6, tipY + 3 + i, 1.6 * scale, 0, Math.PI * 2);
+    ctx.arc(tipX + d.dx, tipY + d.dy + sway * 0.2, 1.6 * palm.scale, 0, Math.PI * 2);
     ctx.fill();
   }
 }
@@ -904,7 +928,8 @@ export function buildStatic(width, height, cells, preset) {
   ctx.scale(scale, scale);
   ctx.translate(-bounds.minX, -bounds.minY);
 
-  const movers = { sails: [], boats: [], chimneys: [], lamps: [], wheels: [] };
+  const movers = { sails: [], boats: [], chimneys: [], lamps: [], wheels: [], palms: [], water: [] };
+  moversRef = movers;
 
   const solid = (x, y) => {
     const row = cells[y];
@@ -946,6 +971,8 @@ export function buildStatic(width, height, cells, preset) {
       }
 
       if (cell.base === 'w') {
+        const shore = !water(x - 1, y) || !water(x + 1, y) || !water(x, y - 1) || !water(x, y + 1);
+        if (shore) movers.water.push({ x: cx, y: cy, seed: x * 3.7 + y * 5.3 });
         drawWater(
           ctx, cx, cy, pal,
           { up: solid(x, y - 1), left: solid(x - 1, y), right: solid(x + 1, y) },
@@ -1074,7 +1101,7 @@ export function buildStatic(width, height, cells, preset) {
   // نحوّل مواضع المتحركات لمساحة الكانفس المخزّن نفسه
   const dx = -bounds.minX;
   const dy = -bounds.minY;
-  for (const list of [movers.sails, movers.boats, movers.chimneys, movers.lamps, movers.wheels]) {
+  for (const list of [movers.sails, movers.boats, movers.chimneys, movers.lamps, movers.wheels, movers.palms, movers.water]) {
     for (const item of list) {
       item.x += dx;
       item.y += dy;
@@ -1084,6 +1111,8 @@ export function buildStatic(width, height, cells, preset) {
   return { canvas, bounds, movers, scale };
 }
 
+
+let moversRef = null;
 
 /* ------------------------------------------------------------ ورق مرسوم --- */
 
@@ -1436,26 +1465,150 @@ export function drawWind(ctx, x, y, len, alpha) {
   ctx.stroke();
 }
 
-export function drawWalker(ctx, x, y, phase, coat) {
-  const bob = Math.sin(phase) * 0.8;
+export function drawWalker(ctx, x, y, phase, coat, dir = 1) {
+  const swing = Math.sin(phase);
+  const lift = Math.abs(Math.sin(phase)) * 1.2;
   ctx.save();
-  ctx.translate(x, y + bob);
-  ctx.fillStyle = 'rgba(40, 28, 16, .16)';
+  ctx.translate(x, y - lift);
+  ctx.scale(dir, 1);
+
+  // ظل ثابت على الأرض
+  ctx.fillStyle = 'rgba(40, 28, 16, .18)';
   ctx.beginPath();
-  ctx.ellipse(0, 2.4, 3.6, 1.7, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 2.8 + lift, 4.2, 1.7, 0, 0, Math.PI * 2);
   ctx.fill();
+
+  // رجلين
+  ctx.strokeStyle = '#5a4430';
+  ctx.lineWidth = 1.5;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-1.1, -3.4);
+  ctx.lineTo(-1.1 + swing * 2.4, 2.6);
+  ctx.moveTo(1.1, -3.4);
+  ctx.lineTo(1.1 - swing * 2.4, 2.6);
+  ctx.stroke();
+
+  // جلابية
   ctx.fillStyle = coat;
   ctx.beginPath();
-  ctx.moveTo(-2.8, 1.4);
-  ctx.lineTo(-1.8, -7);
-  ctx.lineTo(1.8, -7);
-  ctx.lineTo(2.8, 1.4);
+  ctx.moveTo(-3, 2);
+  ctx.quadraticCurveTo(-2.6 + swing * 0.5, -2, -2, -6.4);
+  ctx.lineTo(2, -6.4);
+  ctx.quadraticCurveTo(2.6 - swing * 0.5, -2, 3, 2);
   ctx.closePath();
+  ctx.fill();
+
+  // دراعات
+  ctx.strokeStyle = '#c98f63';
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.moveTo(-1.9, -5.6);
+  ctx.lineTo(-2.6 - swing * 1.8, -1.6);
+  ctx.moveTo(1.9, -5.6);
+  ctx.lineTo(2.6 + swing * 1.8, -1.6);
+  ctx.stroke();
+
+  // راس وطرحة
+  ctx.fillStyle = '#8d6a4a';
+  ctx.beginPath();
+  ctx.ellipse(-0.4, -8.1, 2.6, 2.4, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = '#c98f63';
   ctx.beginPath();
-  ctx.arc(0, -8.8, 2.2, 0, Math.PI * 2);
+  ctx.arc(0.2, -8.4, 2, 0, Math.PI * 2);
   ctx.fill();
+  ctx.restore();
+}
+
+export function drawChicken(ctx, x, y, phase, kind = 'hen') {
+  const peck = Math.max(0, Math.sin(phase * 1.7));
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = 'rgba(40, 28, 16, .16)';
+  ctx.beginPath();
+  ctx.ellipse(0, 1.4, 2.4, 1, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = kind === 'rooster' ? '#b4552f' : '#f4ecd8';
+  ctx.beginPath();
+  ctx.ellipse(0, -1.4, 2.6, 1.9, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // راس بينقر
+  ctx.beginPath();
+  ctx.arc(2.1, -2.4 + peck * 2.2, 1.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#c0392b';
+  ctx.beginPath();
+  ctx.arc(2.1, -3.4 + peck * 2.2, 0.7, 0, Math.PI * 2);
+  ctx.fill();
+  // ذيل
+  ctx.strokeStyle = kind === 'rooster' ? '#7b3a22' : '#d9cfb6';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(-2.2, -1.8);
+  ctx.lineTo(-4, -3.2);
+  ctx.stroke();
+  ctx.restore();
+}
+
+export function drawDonkeyCart(ctx, x, y, phase, dir = 1, coat = '#8b7a63') {
+  const walk = Math.sin(phase * 1.4);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(dir, 1);
+  ctx.fillStyle = 'rgba(40, 28, 16, .17)';
+  ctx.beginPath();
+  ctx.ellipse(0, 3, 12, 3, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // عجلة ورا
+  ctx.strokeStyle = '#6d4a2a';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.arc(-8, -3.4, 4, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(-8 + Math.cos(phase * 2) * 3.6, -3.4 + Math.sin(phase * 2) * 3.6);
+  ctx.lineTo(-8 - Math.cos(phase * 2) * 3.6, -3.4 - Math.sin(phase * 2) * 3.6);
+  ctx.stroke();
+
+  // صندوق الكارو
+  ctx.fillStyle = '#c08b52';
+  ctx.beginPath();
+  ctx.moveTo(-12, -7);
+  ctx.lineTo(-3, -7);
+  ctx.lineTo(-2, -2.6);
+  ctx.lineTo(-12, -2.6);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#8a5c30';
+  ctx.lineWidth = 0.9;
+  ctx.stroke();
+
+  // الحمار
+  ctx.fillStyle = coat;
+  ctx.beginPath();
+  ctx.ellipse(4, -6, 6.4, 3.4, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(9.6, -9, 2.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#6f6049';
+  ctx.fillRect(9, -12.4, 1.3, 3.4);
+  ctx.fillRect(10.6, -12.2, 1.3, 3.2);
+  // رجلين
+  ctx.strokeStyle = coat;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(0, -3.4);
+  ctx.lineTo(0 + walk * 2.4, 2.4);
+  ctx.moveTo(7, -3.4);
+  ctx.lineTo(7 - walk * 2.4, 2.4);
+  ctx.moveTo(2.4, -3.4);
+  ctx.lineTo(2.4 - walk * 2.2, 2.4);
+  ctx.moveTo(9.4, -3.4);
+  ctx.lineTo(9.4 + walk * 2.2, 2.4);
+  ctx.stroke();
   ctx.restore();
 }
 
