@@ -985,6 +985,46 @@ export function buildStatic(width, height, cells, preset) {
     }
   }
 
+  // غسيل معلّق بين البيوت اللي جنب بعض
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const cell = cells[y][x];
+      if (!cell || cell.base !== 'h') continue;
+      const right = cells[y][x + 1];
+      const down = cells[y + 1] && cells[y + 1][x];
+      const neighbour = right && right.base === 'h' ? { dx: 1, dy: 0 } : (down && down.base === 'h' ? { dx: 0, dy: 1 } : null);
+      if (!neighbour) continue;
+      const rr = seeded(x * 9176 + y * 3517);
+      if (rr() > 0.5) continue;
+      const a = tileCenter(x, y);
+      const b2 = tileCenter(x + neighbour.dx, y + neighbour.dy);
+      const ax = a.cx + 4;
+      const ay = a.cy - 26 - rr() * 4;
+      const bx = b2.cx - 4;
+      const by = b2.cy - 26 - rr() * 4;
+      ctx.strokeStyle = 'rgba(96, 74, 52, .4)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.quadraticCurveTo((ax + bx) / 2, (ay + by) / 2 + 3, bx, by);
+      ctx.stroke();
+      const cloths = ['#efe8d8', '#c96b4e', '#5b83a6', '#e3c86a'];
+      for (let i = 1; i <= 3; i++) {
+        const t = i / 4;
+        const px = ax + (bx - ax) * t;
+        const py = ay + (by - ay) * t + 2;
+        ctx.fillStyle = cloths[Math.floor(rr() * cloths.length)];
+        ctx.beginPath();
+        ctx.moveTo(px - 2.4, py);
+        ctx.lineTo(px + 2.4, py);
+        ctx.lineTo(px + 2.2, py + 5.5 + rr() * 2);
+        ctx.lineTo(px - 2.2, py + 5.5 + rr() * 2);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+  }
+
   // انعكاس النخل والبيوت في المية
   const waterList = [];
   for (let y = 0; y < height; y++) {
@@ -1155,7 +1195,7 @@ export function drawSky(ctx, w, h, preset) {
 
   // هالة الشمس في ناحية اتجاه النور
   const sx = w * (0.5 + (pal.sunX || 0) * 0.36);
-  const sy = h * (pal.night ? 0.2 : 0.14);
+  const sy = h * (pal.night ? 0.2 : (w < 560 ? 0.24 : 0.14));
   const rg = ctx.createRadialGradient(sx, sy, 0, sx, sy, Math.max(w, h) * 0.6);
   rg.addColorStop(0, pal.night ? 'rgba(190, 210, 255, .22)' : 'rgba(255, 236, 190, .5)');
   rg.addColorStop(1, 'rgba(255, 236, 190, 0)');
@@ -1166,6 +1206,33 @@ export function drawSky(ctx, w, h, preset) {
     ctx.beginPath();
     ctx.arc(sx, sy, Math.min(w, h) * 0.045, 0, Math.PI * 2);
     ctx.fill();
+  }
+}
+
+export function drawClouds(ctx, w, h, t, preset) {
+  const pal = PRESETS[preset];
+  const a = pal.night ? 0.08 : 0.22;
+  const tint = pal.night ? '214, 226, 255' : '255, 253, 246';
+  const bands = [
+    { y: 0.11, s: 1.0, sp: 5, off: 0.15 },
+    { y: 0.21, s: 0.7, sp: 3.4, off: 0.62 },
+    { y: 0.33, s: 1.3, sp: 2.2, off: 0.9 },
+  ];
+  const span = w + 460;
+  for (const band of bands) {
+    const x = ((t * band.sp + band.off * span) % span) - 230;
+    const s = band.s * (0.75 + Math.min(1, w / 1100) * 0.5);
+    ctx.save();
+    ctx.translate(x, h * band.y);
+    ctx.scale(s, s);
+    ctx.fillStyle = `rgba(${tint}, ${a})`;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 66, 17, 0, 0, Math.PI * 2);
+    ctx.ellipse(-38, 5, 36, 12, 0, 0, Math.PI * 2);
+    ctx.ellipse(34, 5, 42, 13, 0, 0, Math.PI * 2);
+    ctx.ellipse(8, -11, 32, 15, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   }
 }
 
@@ -1232,6 +1299,7 @@ export function drawSail(ctx, cx, cy, angle, r) {
 export function drawBoat(ctx, cx, cy, bob) {
   ctx.save();
   ctx.translate(cx, cy + Math.sin(bob) * 1.8);
+  ctx.scale(1.15, 1.15);
   ctx.fillStyle = 'rgba(20, 50, 60, .18)';
   ctx.beginPath();
   ctx.ellipse(0, 5, 13, 4, 0, 0, Math.PI * 2);
@@ -1279,6 +1347,93 @@ export function drawGlow(ctx, x, y, r, alpha) {
   ctx.beginPath();
   ctx.arc(x, y, r, 0, Math.PI * 2);
   ctx.fill();
+}
+
+export function drawAnimal(ctx, x, y, kind, phase) {
+  const bob = Math.sin(phase) * 0.6;
+  ctx.save();
+  ctx.translate(x, y + bob);
+  ctx.scale(1.3, 1.3);
+  ctx.fillStyle = 'rgba(40, 28, 16, .15)';
+  ctx.beginPath();
+  ctx.ellipse(0, 2.2, kind === 'buffalo' ? 8 : 4.6, kind === 'buffalo' ? 3 : 1.8, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  if (kind === 'buffalo') {
+    ctx.fillStyle = '#4b4239';
+    ctx.beginPath();
+    ctx.ellipse(0, -4, 8, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(7.4, -6.4, 2.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#4b4239';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(7, -9);
+    ctx.quadraticCurveTo(10.5, -11, 11.5, -8.4);
+    ctx.stroke();
+    ctx.fillStyle = '#3a332c';
+    for (const lx of [-4.5, -1.5, 2.5, 5]) ctx.fillRect(lx, -1, 1.8, 4);
+  } else if (kind === 'goat') {
+    ctx.fillStyle = '#e8ddc8';
+    ctx.beginPath();
+    ctx.ellipse(0, -3.4, 4.4, 2.8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(4, -5.6, 1.9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#5b4a34';
+    for (const lx of [-2.4, 1.6]) ctx.fillRect(lx, -1.2, 1.2, 3);
+  } else if (kind === 'donkey') {
+    ctx.fillStyle = '#8b7a63';
+    ctx.beginPath();
+    ctx.ellipse(0, -4.4, 6, 3.6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(5.6, -7, 2.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#6f6049';
+    ctx.fillRect(5.2, -10.4, 1.2, 3);
+    for (const lx of [-3.6, 2.6]) ctx.fillRect(lx, -1.4, 1.4, 3.6);
+  } else {
+    // قطة
+    ctx.fillStyle = '#c98f63';
+    ctx.beginPath();
+    ctx.ellipse(0, -2.2, 3.2, 1.9, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(2.8, -3.6, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#c98f63';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(-3, -2.6);
+    ctx.quadraticCurveTo(-6, -4, -5.4, -6);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+export function drawWake(ctx, x, y, dir, phase) {
+  ctx.strokeStyle = `rgba(255, 255, 255, ${0.18 + Math.sin(phase) * 0.06})`;
+  ctx.lineWidth = 1.3;
+  for (let i = 1; i <= 3; i++) {
+    ctx.beginPath();
+    ctx.ellipse(x - dir * i * 8, y + i * 1.4, 7 - i * 1.4, 2.2 - i * 0.4, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+}
+
+export function drawWind(ctx, x, y, len, alpha) {
+  if (alpha <= 0.01) return;
+  ctx.strokeStyle = `rgba(255, 255, 255, ${alpha})`;
+  ctx.lineWidth = 1.5;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.quadraticCurveTo(x + len * 0.5, y - 3.4, x + len, y - 0.6);
+  ctx.stroke();
 }
 
 export function drawWalker(ctx, x, y, phase, coat) {

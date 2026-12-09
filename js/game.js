@@ -3,6 +3,7 @@
 import { parse, resolve, encode, decode, clone, EMPTY } from './jiwar.js';
 import { BRUSHES, RULES, RULE_NOTES, DEFAULT_MAP } from './rules.js';
 import * as art from './art.js';
+import * as sound from './sound.js';
 
 const STORE_KEY = 'hitta.v1';
 const PRESETS = ['dawn', 'noon', 'dusk', 'night'];
@@ -16,6 +17,10 @@ const state = {
   brush: 'h',
   undo: [],
   walkers: [],
+  animals: [],
+  riverBoats: [],
+  wind: [],
+  windAt: 0,
   puffs: [],
   birds: [],
   waterTiles: [],
@@ -119,6 +124,8 @@ function spawnWalkers() {
     nextRoad(state.walkers[state.walkers.length - 1]);
   }
 
+  spawnLife();
+
   state.puffs = [];
   state.birds = Array.from({ length: 3 }, (_, i) => ({
     x: -100 + i * 220,
@@ -128,13 +135,168 @@ function spawnWalkers() {
   }));
 }
 
+/* --------------------------------------------------------------- الحياة --- */
+
+const ANIMALS = {
+  buffalo: { kinds: ['s', 't'], nearWater: true, speed: 0.35, count: 3 },
+  goat: { kinds: ['f', 'p'], speed: 0.6, count: 4 },
+  donkey: { kinds: ['r', 't'], speed: 0.5, count: 2 },
+  cat: { kinds: ['r', 'h'], speed: 0.85, count: 3 },
+};
+
+function tileKind(x, y) {
+  const row = state.cells && state.cells[y];
+  if (!row || !row[x]) return null;
+  return row[x].base;
+}
+
+function waterNear(x, y) {
+  return tileKind(x + 1, y) === 'w' || tileKind(x - 1, y) === 'w' || tileKind(x, y + 1) === 'w' || tileKind(x, y - 1) === 'w';
+}
+
+function spawnLife() {
+  const height = state.grid.length;
+  const width = state.grid[0].length;
+
+  state.animals = [];
+  for (const [kind, spec] of Object.entries(ANIMALS)) {
+    const spots = [];
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const k = tileKind(x, y);
+        if (!k || !spec.kinds.includes(k)) continue;
+        if (spec.nearWater && !waterNear(x, y)) continue;
+        spots.push({ x, y });
+      }
+    }
+    if (!spots.length) continue;
+    const n = Math.min(spec.count, Math.max(1, Math.round(spots.length / 6)));
+    for (let i = 0; i < n; i++) {
+      const spot = spots[Math.floor(Math.random() * spots.length)];
+      state.animals.push({
+        kind,
+        fx: spot.x,
+        fy: spot.y,
+        tx: spot.x,
+        ty: spot.y,
+        speed: spec.speed * (0.8 + Math.random() * 0.5),
+        phase: Math.random() * 6,
+        wait: Math.random() * 3,
+      });
+    }
+  }
+
+  // مراكب نهر: بتتحرك على بلاطات المية بس
+  const water = [];
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (tileKind(x, y) === 'w') water.push({ x, y });
+    }
+  }
+  state.riverBoats = [];
+  const boats = Math.min(4, Math.max(0, Math.round(water.length / 9)));
+  for (let i = 0; i < boats; i++) {
+    const spot = water[Math.floor(Math.random() * water.length)];
+    state.riverBoats.push({
+      fx: spot.x,
+      fy: spot.y,
+      dx: Math.random() > 0.5 ? 1 : -1,
+      dy: 0,
+      speed: 0.16 + Math.random() * 0.1,
+      phase: Math.random() * 6,
+      bob: Math.random() * 6,
+    });
+  }
+}
+
+function nextAnimalStep(animal) {
+  const spec = ANIMALS[animal.kind];
+  const options = [];
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const nx = Math.round(animal.tx) + dx;
+    const ny = Math.round(animal.ty) + dy;
+    const k = tileKind(nx, ny);
+    if (!k || !spec.kinds.includes(k)) continue;
+    if (spec.nearWater && !waterNear(nx, ny)) continue;
+    options.push({ x: nx, y: ny });
+  }
+  if (!options.length) return false;
+  const pick = options[Math.floor(Math.random() * options.length)];
+  animal.tx = pick.x;
+  animal.ty = pick.y;
+  return true;
+}
+
+function updateLife(dt) {
+  for (const animal of state.animals) {
+    const dx = animal.tx - animal.fx;
+    const dy = animal.ty - animal.fy;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 0.03) {
+      animal.fx = animal.tx;
+      animal.fy = animal.ty;
+      animal.wait -= dt;
+      if (animal.wait <= 0) {
+        animal.wait = 1.4 + Math.random() * 4.5;
+        if (!nextAnimalStep(animal)) animal.wait = 4;
+      }
+    } else {
+      const step = Math.min(dist, animal.speed * dt);
+      animal.fx += (dx / dist) * step;
+      animal.fy += (dy / dist) * step;
+      animal.phase += dt * 7;
+    }
+  }
+
+  for (const boat of state.riverBoats) {
+    const nx = boat.fx + boat.dx * boat.speed * dt;
+    const ny = boat.fy + boat.dy * boat.speed * dt;
+    if (tileKind(Math.round(nx + boat.dx * 0.6), Math.round(ny + boat.dy * 0.6)) !== 'w') {
+      // لفّ المركب في اتجاه تاني على طول النهر
+      const turns = [[boat.dy, boat.dx], [-boat.dy, -boat.dx], [0, 1], [0, -1], [1, 0], [-1, 0]];
+      for (const [dx, dy] of turns) {
+        if (!dx && !dy) continue;
+        if (tileKind(Math.round(boat.fx + dx), Math.round(boat.fy + dy)) === 'w') {
+          boat.dx = dx;
+          boat.dy = dy;
+          break;
+        }
+      }
+    } else {
+      boat.fx = nx;
+      boat.fy = ny;
+      boat.phase += dt * 2.2;
+      boat.bob += dt * 1.6;
+    }
+  }
+
+  // نسمات ريح
+  state.windAt -= dt;
+  if (state.windAt <= 0) {
+    state.windAt = 1.1 + Math.random() * 2.2;
+    state.wind.push({
+      x: -80 + Math.random() * (vw + 120),
+      y: vh * (0.2 + Math.random() * 0.55),
+      len: 26 + Math.random() * 46,
+      vx: 26 + Math.random() * 34,
+      life: 1,
+    });
+  }
+  state.wind = state.wind.filter((w) => {
+    w.x += w.vx * dt;
+    w.life -= dt * 0.42;
+    return w.life > 0 && w.x < vw + 90;
+  });
+}
+
 /* ------------------------------------------------------------- الكاميرا --- */
 
 function fit() {
   if (!statics) return;
-  const padX = 16;
-  const top = Math.min(120, vh * 0.13);
-  const bottom = Math.min(190, vh * 0.22);
+  const narrow = vw < 560;
+  const padX = narrow ? 6 : 16;
+  const top = narrow ? Math.min(78, vh * 0.09) : Math.min(120, vh * 0.13);
+  const bottom = narrow ? Math.min(140, vh * 0.17) : Math.min(190, vh * 0.22);
   const availW = Math.max(200, vw - padX * 2);
   const availH = Math.max(160, vh - top - bottom);
   const b = statics.bounds;
@@ -196,6 +358,8 @@ function beginStroke() {
 function paint(x, y) {
   if (state.grid[y][x] === state.brush) return;
   state.grid[y][x] = state.brush;
+  const pitches = { h: 1, r: 1.12, f: 0.92, p: 1.2, w: 0.82, s: 1.05, t: 0.95, '.': 0.7 };
+  sound.buildThunk(pitches[state.brush] || 1);
   rebuild();
   if (!state.painted) {
     state.painted = true;
@@ -204,6 +368,7 @@ function paint(x, y) {
 }
 
 canvas.addEventListener('pointerdown', (event) => {
+  sound.initSound();
   canvas.setPointerCapture(event.pointerId);
   pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
   startPoint = { x: event.clientX, y: event.clientY, panX: view.panX, panY: view.panY };
@@ -395,6 +560,21 @@ function updateFog(dt) {
 function update(dt) {
   state.t += dt;
   updateFog(dt);
+  updateLife(dt);
+  sound.tickSound(dt);
+
+  for (const animal of state.animals) {
+    const { cx, cy } = art.tileCenter(animal.fx, animal.fy);
+    art.drawAnimal(ctx, cx + dx, cy + 4 + dy, animal.kind, animal.phase);
+  }
+
+  for (const boat of state.riverBoats) {
+    const { cx, cy } = art.tileCenter(boat.fx, boat.fy);
+    const bx = cx + dx;
+    const by = cy + 6 + dy;
+    art.drawWake(ctx, bx - boat.dx * 6, by + 2, boat.dx || 1, boat.phase);
+    art.drawBoat(ctx, bx, by, boat.bob);
+  }
 
   for (const walker of state.walkers) {
     const dx = walker.tx - walker.fx;
@@ -439,6 +619,7 @@ function render() {
 
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   art.drawSky(ctx, vw, vh, state.preset);
+  art.drawClouds(ctx, vw, vh, state.t, state.preset);
 
   ctx.save();
   ctx.translate(view.ox, view.oy);
@@ -497,6 +678,8 @@ function render() {
   }
 
   ctx.restore();
+
+  for (const w of state.wind) art.drawWind(ctx, w.x, w.y, w.len, w.life * 0.18);
 
   art.drawHaze(ctx, vw, vh, state.preset);
   art.drawVignette(ctx, vw, vh, state.preset);
@@ -620,6 +803,24 @@ function wire() {
 
   document.getElementById('helpBtn').addEventListener('click', () => openSheet('rulesSheet'));
 
+  const soundBtn = document.getElementById('soundBtn');
+  const paintSound = () => {
+    soundBtn.textContent = sound.isMuted() ? '🔇' : '🔊';
+    soundBtn.setAttribute('aria-pressed', String(!sound.isMuted()));
+  };
+  paintSound();
+  soundBtn.addEventListener('click', () => {
+    sound.initSound();
+    const muted = sound.setMuted(!sound.isMuted());
+    try {
+      localStorage.setItem('hitta.muted', muted ? '1' : '0');
+    } catch {
+      /* التخزين مقفول؟ مفيش مشكلة */
+    }
+    paintSound();
+    toast(muted ? 'الصوت اتقفل' : 'الصوت فتح');
+  });
+
   for (const closer of document.querySelectorAll('[data-close]')) {
     closer.addEventListener('click', () => openSheet(null));
   }
@@ -667,6 +868,11 @@ function wire() {
 /* ------------------------------------------------------------------ البداية --- */
 
 function boot() {
+  try {
+    if (localStorage.getItem('hitta.muted') === '1') sound.setMuted(true);
+  } catch {
+    /* مفيش تخزين */
+  }
   wire();
   buildPalette();
   buildRulesSheet();
@@ -675,6 +881,9 @@ function boot() {
   document.getElementById('timeLabel').textContent = PRESET_NAMES[state.preset];
   document.body.dataset.preset = state.preset;
   layout();
+  if (location.search.includes('debug')) {
+    document.title = `anim=${state.animals.length} boats=${state.riverBoats.length} walkers=${state.walkers.length} wind=${state.wind.length}`;
+  }
   requestAnimationFrame(frame);
   setTimeout(() => document.body.classList.add('ready'), 60);
 }
