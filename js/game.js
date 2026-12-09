@@ -1,0 +1,682 @@
+/* حِتّة — اللعبة: الحالة، الكاميرا، اللمس، الحلقة. © جمال أيمن */
+
+import { parse, resolve, encode, decode, clone, EMPTY } from './jiwar.js';
+import { BRUSHES, RULES, RULE_NOTES, DEFAULT_MAP } from './rules.js';
+import * as art from './art.js';
+
+const STORE_KEY = 'hitta.v1';
+const PRESETS = ['dawn', 'noon', 'dusk', 'night'];
+const PRESET_NAMES = { dawn: 'فجر', noon: 'نهار', dusk: 'عصر', night: 'ليل' };
+const COATS = ['#f6efe2', '#ece3d1', '#f6efe2', '#33506e', '#8d5a3b', '#d9c7a6'];
+
+const state = {
+  grid: null,
+  cells: null,
+  preset: 'noon',
+  brush: 'h',
+  undo: [],
+  walkers: [],
+  puffs: [],
+  birds: [],
+  waterTiles: [],
+  houses: [],
+  t: 0,
+  painted: false,
+};
+
+const view = { base: 1, scale: 1, zoom: 1, ox: 0, oy: 0, panX: 0, panY: 0 };
+
+// ضبابة هادية بتعدّي من وقت للتاني وتزرع حاجة في الأرض
+const fog = { active: false, life: 0, t: 0, x: 0, y: 0, vx: 0, vy: 0, blobs: [], nextAt: 30, planted: 0, plantAt: 0 };
+
+const canvas = document.getElementById('stage');
+const ctx = canvas.getContext('2d');
+let statics = null;
+let dpr = 1;
+let vw = 0;
+let vh = 0;
+
+/* ------------------------------------------------------------- الخريطة --- */
+
+function setGrid(grid) {
+  state.grid = grid;
+  rebuild();
+}
+
+function rebuild() {
+  const height = state.grid.length;
+  const width = state.grid[0].length;
+  const out = resolve(state.grid, RULES);
+  state.cells = out.cells;
+  statics = art.buildStatic(width, height, out.cells, state.preset);
+
+  state.waterTiles = [];
+  state.houses = [];
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const cell = out.cells[y][x];
+      if (cell.base === 'w') state.waterTiles.push({ x, y, seed: (x * 31 + y * 57) % 100 });
+      if (cell.base === 'h') state.houses.push({ x, y, kind: cell.kind });
+    }
+  }
+  spawnWalkers();
+  fit();
+  render();
+}
+
+function roadAt(x, y) {
+  const row = state.grid[y];
+  return row && row[x] === 'r';
+}
+
+function nextRoad(walker) {
+  const options = [];
+  const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  for (const [dx, dy] of dirs) {
+    const nx = walker.tx + dx;
+    const ny = walker.ty + dy;
+    if (!roadAt(nx, ny)) continue;
+    if (walker.px === nx && walker.py === ny) continue;
+    options.push({ x: nx, y: ny });
+  }
+  if (!options.length) {
+    // ارجع من نفس الطريق لو ده آخر الطريق
+    for (const [dx, dy] of dirs) {
+      const nx = walker.tx + dx;
+      const ny = walker.ty + dy;
+      if (roadAt(nx, ny)) options.push({ x: nx, y: ny });
+    }
+  }
+  if (!options.length) return false;
+  const pick = options[Math.floor(Math.random() * options.length)];
+  walker.px = walker.tx;
+  walker.py = walker.ty;
+  walker.tx = pick.x;
+  walker.ty = pick.y;
+  return true;
+}
+
+function spawnWalkers() {
+  const roads = [];
+  state.grid.forEach((row, y) => row.forEach((kind, x) => {
+    if (kind === 'r') roads.push({ x, y });
+  }));
+  const want = Math.max(0, Math.min(14, Math.round(roads.length / 3)));
+  if (state.walkers.length > want) state.walkers.length = want;
+  while (state.walkers.length < want) {
+    const spot = roads[Math.floor(Math.random() * roads.length)];
+    state.walkers.push({
+      fx: spot.x,
+      fy: spot.y,
+      tx: spot.x,
+      ty: spot.y,
+      px: spot.x,
+      py: spot.y,
+      speed: 0.5 + Math.random() * 0.45,
+      phase: Math.random() * 6,
+      coat: COATS[Math.floor(Math.random() * COATS.length)],
+    });
+    nextRoad(state.walkers[state.walkers.length - 1]);
+  }
+
+  state.puffs = [];
+  state.birds = Array.from({ length: 3 }, (_, i) => ({
+    x: -100 + i * 220,
+    y: -60 - i * 24,
+    vx: 8 + Math.random() * 6,
+    phase: Math.random() * 6,
+  }));
+}
+
+/* ------------------------------------------------------------- الكاميرا --- */
+
+function fit() {
+  if (!statics) return;
+  const padX = 16;
+  const top = Math.min(120, vh * 0.13);
+  const bottom = Math.min(190, vh * 0.22);
+  const availW = Math.max(200, vw - padX * 2);
+  const availH = Math.max(160, vh - top - bottom);
+  const b = statics.bounds;
+  view.base = Math.min(availW / b.w, availH / b.h);
+  view.scale = view.base * view.zoom;
+  const mapW = b.w * view.scale;
+  const mapH = b.h * view.scale;
+  view.ox = (vw - mapW) / 2 + view.panX;
+  view.oy = top + (availH - mapH) / 2 + view.panY;
+}
+
+function clampPan() {
+  const b = statics.bounds;
+  const mapW = b.w * view.scale;
+  const mapH = b.h * view.scale;
+  const maxX = Math.max(0, (mapW - vw) / 2 + 40);
+  const maxY = Math.max(0, (mapH - vh) / 2 + 40);
+  view.panX = Math.max(-maxX, Math.min(maxX, view.panX));
+  view.panY = Math.max(-maxY, Math.min(maxY, view.panY));
+}
+
+function layout() {
+  dpr = Math.min(2, window.devicePixelRatio || 1);
+  vw = window.innerWidth;
+  vh = window.innerHeight;
+  canvas.width = Math.floor(vw * dpr);
+  canvas.height = Math.floor(vh * dpr);
+  canvas.style.width = `${vw}px`;
+  canvas.style.height = `${vh}px`;
+  fit();
+  render();
+}
+
+function tileFromPoint(px, py) {
+  if (!statics) return null;
+  const ax = (px - view.ox) / view.scale + statics.bounds.minX;
+  const ay = (py - view.oy) / view.scale + statics.bounds.minY;
+  const a = ax / (art.TW / 2);
+  const b = (ay - art.TH / 2) / (art.TH / 2);
+  const x = Math.round((a + b) / 2);
+  const y = Math.round((b - a) / 2);
+  if (!state.grid[y] || state.grid[y][x] === undefined) return null;
+  return { x, y };
+}
+
+/* ---------------------------------------------------------------- اللمس --- */
+
+let painting = false;
+let moved = false;
+let startPoint = null;
+let strokeUndo = null;
+const pointers = new Map();
+let pinchStart = null;
+
+function beginStroke() {
+  strokeUndo = clone(state.grid);
+}
+
+function paint(x, y) {
+  if (state.grid[y][x] === state.brush) return;
+  state.grid[y][x] = state.brush;
+  rebuild();
+  if (!state.painted) {
+    state.painted = true;
+    document.body.classList.add('painted');
+  }
+}
+
+canvas.addEventListener('pointerdown', (event) => {
+  canvas.setPointerCapture(event.pointerId);
+  pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  startPoint = { x: event.clientX, y: event.clientY, panX: view.panX, panY: view.panY };
+  moved = false;
+
+  if (pointers.size === 2) {
+    const [a, b] = [...pointers.values()];
+    pinchStart = {
+      dist: Math.hypot(a.x - b.x, a.y - b.y),
+      zoom: view.zoom,
+      panX: view.panX,
+      panY: view.panY,
+      cx: (a.x + b.x) / 2,
+      cy: (a.y + b.y) / 2,
+    };
+    painting = false;
+    return;
+  }
+
+  if (view.zoom > 1.05) {
+    painting = false;
+    return;
+  }
+  painting = true;
+  beginStroke();
+  const tile = tileFromPoint(event.clientX, event.clientY);
+  if (tile) paint(tile.x, tile.y);
+});
+
+canvas.addEventListener('pointermove', (event) => {
+  if (!pointers.has(event.pointerId)) return;
+  pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+
+  if (pinchStart && pointers.size === 2) {
+    const [a, b] = [...pointers.values()];
+    const dist = Math.hypot(a.x - b.x, a.y - b.y);
+    const zoom = Math.max(1, Math.min(3.2, (pinchStart.zoom * dist) / (pinchStart.dist || 1)));
+    view.zoom = zoom;
+    view.panX = pinchStart.panX + ((a.x + b.x) / 2 - pinchStart.cx);
+    view.panY = pinchStart.panY + ((a.y + b.y) / 2 - pinchStart.cy);
+    clampPan();
+    fit();
+    render();
+    return;
+  }
+
+  if (!startPoint) return;
+  const dx = event.clientX - startPoint.x;
+  const dy = event.clientY - startPoint.y;
+  if (Math.hypot(dx, dy) > 8) moved = true;
+
+  if (view.zoom > 1.05 && moved) {
+    view.panX = startPoint.panX + dx;
+    view.panY = startPoint.panY + dy;
+    clampPan();
+    fit();
+    render();
+    return;
+  }
+
+  if (painting) {
+    const tile = tileFromPoint(event.clientX, event.clientY);
+    if (tile) paint(tile.x, tile.y);
+  }
+});
+
+function endPointer(event) {
+  pointers.delete(event.pointerId);
+  if (pointers.size < 2) pinchStart = null;
+
+  if (view.zoom > 1.05 && !moved && startPoint) {
+    const tile = tileFromPoint(event.clientX, event.clientY);
+    if (tile) {
+      beginStroke();
+      paint(tile.x, tile.y);
+    }
+  }
+
+  if (painting && strokeUndo) {
+    const changed = JSON.stringify(strokeUndo) !== JSON.stringify(state.grid);
+    if (changed) {
+      state.undo.push(strokeUndo);
+      if (state.undo.length > 40) state.undo.shift();
+      save();
+    }
+    strokeUndo = null;
+  }
+  painting = false;
+  startPoint = null;
+}
+
+canvas.addEventListener('pointerup', endPointer);
+canvas.addEventListener('pointercancel', endPointer);
+
+// دبل تاتش: تكبير/تصغير
+let lastTap = 0;
+canvas.addEventListener('pointerup', (event) => {
+  if (moved || pointers.size) return;
+  const now = Date.now();
+  if (now - lastTap < 300) {
+    view.zoom = view.zoom > 1.05 ? 1 : 2;
+    if (view.zoom === 1) {
+      view.panX = 0;
+      view.panY = 0;
+    }
+    clampPan();
+    fit();
+    render();
+  }
+  lastTap = now;
+});
+
+function tileFromWorld(px, py) {
+  const cx = px + statics.bounds.minX;
+  const cy = py + statics.bounds.minY;
+  const a = cx / (art.TW / 2);
+  const b = (cy - art.TH / 2) / (art.TH / 2);
+  const x = Math.round((a + b) / 2);
+  const y = Math.round((b - a) / 2);
+  if (!state.grid[y] || state.grid[y][x] === undefined) return null;
+  return { x, y };
+}
+
+function startFog() {
+  const height = state.grid.length;
+  const width = state.grid[0].length;
+  const fromLeft = Math.random() > 0.5;
+  const mid = art.tileCenter(width / 2, height / 2);
+  fog.active = true;
+  fog.life = 0;
+  fog.t = 0;
+  fog.planted = 0;
+  fog.plantAt = 0.25;
+  const dx = -statics.bounds.minX;
+  const dy = -statics.bounds.minY;
+  fog.x = mid.cx + dx + (fromLeft ? -1 : 1) * (width + height) * 10;
+  fog.y = mid.cy + dy - 20 + (Math.random() - 0.5) * 90;
+  fog.vx = (fromLeft ? 1 : -1) * 26;
+  fog.vy = (Math.random() - 0.5) * 5;
+  fog.blobs = Array.from({ length: 11 }, () => ({
+    dx: (Math.random() - 0.5) * 210,
+    dy: (Math.random() - 0.5) * 90,
+    r: 42 + Math.random() * 62,
+    phase: Math.random() * 6.28,
+  }));
+}
+
+function fogPlant() {
+  // الضبابة بتسيب وراها حاجة: نخل، أو ساحة، أو بيت صغير
+  for (let tries = 0; tries < 24; tries++) {
+    const tile = tileFromWorld(fog.x + (Math.random() - 0.5) * 90, fog.y + (Math.random() - 0.5) * 70);
+    if (!tile) continue;
+    const current = state.grid[tile.y][tile.x];
+    if (current !== '.' && current !== 's' && current !== 't') continue;
+    state.undo.push(clone(state.grid));
+    if (state.undo.length > 40) state.undo.shift();
+    state.grid[tile.y][tile.x] = Math.random() > 0.22 ? 'p' : 'h';
+    rebuild();
+    save();
+    toast('الضبابة عدّت وسابت حاجة وراها…');
+    return;
+  }
+}
+
+function updateFog(dt) {
+  if (!fog.active) {
+    if (state.t > fog.nextAt) startFog();
+    return;
+  }
+  fog.t += dt;
+  fog.life += dt / 15;
+  fog.x += fog.vx * dt;
+  fog.y += fog.vy * dt;
+
+  if (fog.life > 0.22 && fog.life < 0.82 && fog.t > fog.plantAt && fog.planted < 4) {
+    fog.plantAt = fog.t + 2.6 + Math.random() * 1.8;
+    fog.planted++;
+    fogPlant();
+  }
+
+  if (fog.life >= 1) {
+    fog.active = false;
+    fog.nextAt = state.t + 55 + Math.random() * 70;
+  }
+}
+
+/* ---------------------------------------------------------------- الحلقة --- */
+
+function update(dt) {
+  state.t += dt;
+  updateFog(dt);
+
+  for (const walker of state.walkers) {
+    const dx = walker.tx - walker.fx;
+    const dy = walker.ty - walker.fy;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 0.03) {
+      walker.fx = walker.tx;
+      walker.fy = walker.ty;
+      if (!nextRoad(walker)) break;
+    } else {
+      const step = Math.min(dist, walker.speed * dt);
+      walker.fx += (dx / dist) * step;
+      walker.fy += (dy / dist) * step;
+      walker.phase += dt * 9;
+    }
+  }
+
+  for (const chimney of statics.movers.chimneys) {
+    if (!chimney.next || state.t > chimney.next) {
+      chimney.next = state.t + 1.6 + Math.random() * 2.4;
+      state.puffs.push({ x: chimney.x, y: chimney.y, life: 0, drift: (Math.random() - 0.5) * 8 });
+    }
+  }
+  state.puffs = state.puffs.filter((puff) => {
+    puff.life += dt * 0.55;
+    puff.y -= dt * 9;
+    puff.x += puff.drift * dt;
+    return puff.life < 1;
+  });
+
+  for (const bird of state.birds) {
+    bird.x += bird.vx * dt;
+    bird.phase += dt * 7;
+    if (bird.x > vw + 120) bird.x = -120;
+  }
+}
+
+function render() {
+  if (!statics) return;
+  const s = view.scale;
+  const b = statics.bounds;
+
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  art.drawSky(ctx, vw, vh, state.preset);
+
+  ctx.save();
+  ctx.translate(view.ox, view.oy);
+  ctx.scale(s, s);
+
+  // الخريطة والطبقة المتحركة في نفس المساحة
+  const dx = -b.minX;
+  const dy = -b.minY;
+  ctx.drawImage(statics.canvas, 0, 0, b.w, b.h);
+
+  // لمعة المية
+  ctx.strokeStyle = 'rgba(255, 255, 255, .28)';
+  ctx.lineWidth = 2;
+  ctx.lineCap = 'round';
+  for (const tile of state.waterTiles) {
+    const { cx, cy } = art.tileCenter(tile.x, tile.y);
+    const sx0 = cx + dx;
+    const sy0 = cy + dy;
+    const wave = Math.sin(state.t * 1.4 + tile.seed) * 3;
+    ctx.beginPath();
+    ctx.moveTo(sx0 - 9 + wave, sy0 + 3);
+    ctx.quadraticCurveTo(sx0 - 3 + wave, sy0, sx0 + 3 + wave, sy0 + 3);
+    ctx.stroke();
+  }
+
+  for (const boat of statics.movers.boats) {
+    art.drawBoat(ctx, boat.x, boat.y, state.t * 1.2 + boat.x);
+  }
+
+  for (const sail of statics.movers.sails) {
+    art.drawSail(ctx, sail.x, sail.y, state.t * 0.6 + sail.x, sail.r);
+  }
+
+  const pal = art.PRESETS[state.preset];
+
+  if (pal.night || pal.lamp > 0.3) {
+    const strength = pal.night ? 0.24 : 0.14;
+    const step = Math.max(1, Math.ceil(statics.movers.lamps.length / 40));
+    for (let i = 0; i < statics.movers.lamps.length; i += step) {
+      const lamp = statics.movers.lamps[i];
+      art.drawGlow(ctx, lamp.x, lamp.y, lamp.r, strength);
+    }
+  }
+
+  for (const puff of state.puffs) art.drawSmoke(ctx, puff.x, puff.y, puff.life, pal);
+
+  for (const walker of state.walkers) {
+    const { cx, cy } = art.tileCenter(walker.fx, walker.fy);
+    art.drawWalker(ctx, cx + dx, cy - 2 + dy, walker.phase, walker.coat);
+  }
+
+  if (fog.active) art.drawFog(ctx, fog, state.preset);
+
+  for (const bird of state.birds) {
+    art.drawBird(ctx, bird.x, bird.y + Math.sin(state.t + bird.phase) * 4, Math.sin(bird.phase));
+  }
+
+  ctx.restore();
+
+  art.drawHaze(ctx, vw, vh, state.preset);
+  art.drawVignette(ctx, vw, vh, state.preset);
+  art.drawPaper(ctx, vw, vh, state.preset);
+}
+
+let last = 0;
+function frame(now) {
+  const dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016);
+  last = now;
+  update(dt);
+  render();
+  requestAnimationFrame(frame);
+}
+
+/* ---------------------------------------------------------------- التخزين --- */
+
+function save() {
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify({ map: encode(state.grid), preset: state.preset }));
+  } catch {
+    /* التخزين مقفول؟ مفيش مشكلة، اللعبة شغالة */
+  }
+}
+
+function load() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (!raw) return null;
+    const data = JSON.parse(raw);
+    const grid = decode(data.map);
+    if (data.preset && PRESETS.includes(data.preset)) state.preset = data.preset;
+    return grid;
+  } catch {
+    return null;
+  }
+}
+
+/* ------------------------------------------------------------------ الواجهة --- */
+
+function toast(message) {
+  const box = document.getElementById('toast');
+  box.textContent = message;
+  box.classList.add('show');
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => box.classList.remove('show'), 1900);
+}
+
+function buildPalette() {
+  const palette = document.getElementById('palette');
+  palette.innerHTML = '';
+  for (const brush of BRUSHES) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = `brush brush-${brush.key === '.' ? 'erase' : brush.key}`;
+    button.dataset.key = brush.key;
+    button.setAttribute('aria-pressed', String(brush.key === state.brush));
+    button.innerHTML = `<span class="dot"></span><span class="label">${brush.name}</span>`;
+    palette.append(button);
+  }
+}
+
+function setBrush(key) {
+  state.brush = key;
+  for (const button of document.querySelectorAll('.brush')) {
+    button.setAttribute('aria-pressed', String(button.dataset.key === key));
+  }
+}
+
+function setPreset(name) {
+  state.preset = name;
+  document.getElementById('timeLabel').textContent = PRESET_NAMES[name];
+  document.body.dataset.preset = name;
+  rebuild();
+  save();
+}
+
+function buildRulesSheet() {
+  const list = document.getElementById('ruleList');
+  list.innerHTML = '';
+  for (const rule of RULES) {
+    const item = document.createElement('li');
+    item.textContent = RULE_NOTES[rule.id] || rule.id;
+    list.append(item);
+  }
+}
+
+function openSheet(id) {
+  for (const sheet of document.querySelectorAll('.sheet')) {
+    sheet.classList.toggle('open', sheet.id === id);
+  }
+  document.body.classList.toggle('sheet-open', Boolean(id));
+}
+
+function wire() {
+  document.getElementById('palette').addEventListener('click', (event) => {
+    const button = event.target.closest('.brush');
+    if (button) setBrush(button.dataset.key);
+  });
+
+  document.getElementById('undoBtn').addEventListener('click', () => {
+    const lastGrid = state.undo.pop();
+    if (!lastGrid) {
+      toast('مفيش حاجة أترجع');
+      return;
+    }
+    state.grid = lastGrid;
+    rebuild();
+    save();
+  });
+
+  document.getElementById('timeBtn').addEventListener('click', () => {
+    const i = PRESETS.indexOf(state.preset);
+    setPreset(PRESETS[(i + 1) % PRESETS.length]);
+  });
+
+  document.getElementById('shareBtn').addEventListener('click', () => {
+    document.getElementById('codeOut').value = encode(state.grid);
+    openSheet('shareSheet');
+  });
+
+  document.getElementById('helpBtn').addEventListener('click', () => openSheet('rulesSheet'));
+
+  for (const closer of document.querySelectorAll('[data-close]')) {
+    closer.addEventListener('click', () => openSheet(null));
+  }
+
+  document.getElementById('copyBtn').addEventListener('click', async () => {
+    const code = document.getElementById('codeOut').value;
+    try {
+      await navigator.clipboard.writeText(code);
+      toast('الكود اتنسخ');
+    } catch {
+      document.getElementById('codeOut').select();
+      toast('حدّد الكود وانسخه');
+    }
+  });
+
+  document.getElementById('importBtn').addEventListener('click', () => {
+    const code = document.getElementById('codeIn').value.trim();
+    if (!code) return;
+    try {
+      const grid = decode(code);
+      state.undo.push(clone(state.grid));
+      state.grid = grid;
+      rebuild();
+      save();
+      openSheet(null);
+      toast('الحتة اتحمّلت');
+    } catch {
+      toast('الكود مش مظبوط');
+    }
+  });
+
+  document.getElementById('clearBtn').addEventListener('click', () => {
+    state.undo.push(clone(state.grid));
+    state.grid = state.grid.map((row) => row.map(() => EMPTY));
+    rebuild();
+    save();
+    openSheet(null);
+    toast('الأرض فاضية، ابدأ تلوّن');
+  });
+
+  window.addEventListener('resize', layout);
+  window.addEventListener('orientationchange', () => setTimeout(layout, 150));
+}
+
+/* ------------------------------------------------------------------ البداية --- */
+
+function boot() {
+  wire();
+  buildPalette();
+  buildRulesSheet();
+  const saved = load();
+  setGrid(saved || parse(DEFAULT_MAP.join('\n')));
+  document.getElementById('timeLabel').textContent = PRESET_NAMES[state.preset];
+  document.body.dataset.preset = state.preset;
+  layout();
+  requestAnimationFrame(frame);
+  setTimeout(() => document.body.classList.add('ready'), 60);
+}
+
+boot();

@@ -1,0 +1,1036 @@
+/* حِتّة — رسم العالم: بلاطات أيزومترك، بيوت طينية، نخل، مراكب.
+   كل حاجة مرسومة بالكود، مفيش صور ولا خطوط خارجية. © جمال أيمن */
+
+export const TW = 64;          // عرض البلاطة (القطر الأفقي)
+export const TH = 32;          // ارتفاع البلاطة (القطر الرأسي)
+export const THICK = 12;       // سماكة الأرض
+export const TOP_MARGIN = 150; // مساحة فوق الخريطة للمآذن والنخل الطويل
+
+/* ------------------------------------------------------------------ نور --- */
+
+export const PRESETS = {
+  dawn: {
+    name: 'فجر',
+    sky: ['#fbe6d2', '#e7b28a'],
+    haze: 'rgba(255, 186, 138, .18)',
+    shade: 'rgba(92, 52, 30, .16)',
+    water: ['#a9c9d2', '#6f9aad'],
+    waterDeep: '#547f92',
+    sand: ['#f0ddba', '#dcc49c'],
+    soil: ['#c79d6e', '#a98055'],
+    field: ['#a8c377', '#7f9d52'],
+    road: ['#d8bf9b', '#bda07c'],
+    wall: ['#f0d4ab', '#d8b482'],
+    wallSide: '#bd9364',
+    roof: '#b5825a',
+    frond: ['#5c8a53', '#3f6b3d'],
+    trunk: '#8a6746',
+    night: false,
+    lamp: 0.1,
+  },
+  noon: {
+    name: 'نهار',
+    sky: ['#d6ebf2', '#a9cbd8'],
+    haze: 'rgba(255, 240, 205, .10)',
+    shade: 'rgba(40, 60, 70, .14)',
+    water: ['#84c4d6', '#4d8ea6'],
+    waterDeep: '#3b7184',
+    sand: ['#f4e4c0', '#ddc99e'],
+    soil: ['#caa173', '#a9804f'],
+    field: ['#a2c86f', '#77993f'],
+    road: ['#d9c09a', '#bda07a'],
+    wall: ['#f3d8ae', '#dab584'],
+    wallSide: '#bf9666',
+    roof: '#b98457',
+    frond: ['#5b8f4e', '#3b6a37'],
+    trunk: '#8d6a47',
+    night: false,
+    lamp: 0,
+  },
+  dusk: {
+    name: 'عصر',
+    sky: ['#f9cd96', '#d98b62'],
+    haze: 'rgba(255, 150, 90, .20)',
+    shade: 'rgba(80, 36, 20, .20)',
+    water: ['#a3c2c9', '#5f8496'],
+    waterDeep: '#4a6d80',
+    sand: ['#e9d0a5', '#d3b588'],
+    soil: ['#ba9061', '#9b7248'],
+    field: ['#96b061', '#6e8844'],
+    road: ['#cbb08b', '#ad906b'],
+    wall: ['#efca9c', '#d1a475'],
+    wallSide: '#b27f52',
+    roof: '#a86f47',
+    frond: ['#517c45', '#33552f'],
+    trunk: '#7d5c3d',
+    night: false,
+    lamp: 0.35,
+  },
+  night: {
+    name: 'ليل',
+    sky: ['#22334e', '#0e1724'],
+    haze: 'rgba(60, 100, 160, .20)',
+    shade: 'rgba(4, 10, 20, .40)',
+    water: ['#3f6d84', '#22485c'],
+    waterDeep: '#1a3a4c',
+    sand: ['#8f8469', '#776d54'],
+    soil: ['#6d5942', '#554430'],
+    field: ['#556f42', '#3d5330'],
+    road: ['#7d735c', '#655c47'],
+    wall: ['#a08b6b', '#827054'],
+    wallSide: '#6c5c45',
+    roof: '#5e4834',
+    frond: ['#3a5b3c', '#26402a'],
+    trunk: '#4f3d2b',
+    night: true,
+    lamp: 1,
+  },
+};
+
+/* ------------------------------------------------------------- أدوات رسم --- */
+
+export function seeded(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function poly(ctx, pts, fill) {
+  ctx.beginPath();
+  ctx.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+  ctx.closePath();
+  if (fill) {
+    ctx.fillStyle = fill;
+    ctx.fill();
+  }
+}
+
+export function shade(color, amount) {
+  let r;
+  let g;
+  let b;
+  if (color[0] === '#') {
+    const n = parseInt(color.slice(1), 16);
+    r = (n >> 16) & 255;
+    g = (n >> 8) & 255;
+    b = n & 255;
+  } else {
+    const parts = String(color).match(/[\d.]+/g);
+    if (!parts || parts.length < 3) return color;
+    [r, g, b] = parts.map(Number);
+  }
+  const clamp = (v) => Math.max(0, Math.min(255, Math.round(v + amount)));
+  return `rgb(${clamp(r)},${clamp(g)},${clamp(b)})`;
+}
+
+function diamond(cx, cy) {
+  return [
+    [cx, cy - TH / 2],
+    [cx + TW / 2, cy],
+    [cx, cy + TH / 2],
+    [cx - TW / 2, cy],
+  ];
+}
+
+/** نقطة على البلاطة بإحداثيات داخلية u,v من 0 لـ 1. */
+function uv(cx, cy, u, v) {
+  return [cx + (u - v) * (TW / 2), cy + (u + v - 1) * (TH / 2)];
+}
+
+export function tileCenter(x, y) {
+  return { cx: (x - y) * (TW / 2), cy: (x + y) * (TH / 2) + TH / 2 };
+}
+
+/* ---------------------------------------------------------------- بلاطات --- */
+
+function drawWater(ctx, cx, cy, pal, landNext, edge) {
+  const top = cy + 3;
+
+  // جوانب المية لو على حرف الخريطة
+  if (edge.frontLeft || edge.frontRight) {
+    const g = ctx.createLinearGradient(cx, cy, cx, cy + 16);
+    g.addColorStop(0, pal.waterDeep);
+    g.addColorStop(1, shade(pal.waterDeep, -26));
+    if (edge.frontLeft) {
+      poly(ctx, [[cx - TW / 2, top], [cx, top + TH / 2], [cx, top + TH / 2 + THICK], [cx - TW / 2, top + THICK]], g);
+    }
+    if (edge.frontRight) {
+      poly(ctx, [[cx, top + TH / 2], [cx + TW / 2, top], [cx + TW / 2, top + THICK], [cx, top + TH / 2 + THICK]], g);
+    }
+  }
+
+  const flip = ((cx * 7 + cy * 13) | 0) % 2 === 0;
+  const tone = Math.sin(cx * 0.08) * 4 + Math.cos(cy * 0.11) * 3;
+  const g = ctx.createLinearGradient(
+    flip ? cx - TW / 2 : cx + TW / 2, top - TH / 2,
+    flip ? cx + TW / 2 : cx - TW / 2, top + TH / 2,
+  );
+  g.addColorStop(0, shade(flip ? pal.water[0] : pal.water[1], tone));
+  g.addColorStop(1, shade(flip ? pal.water[1] : pal.water[0], tone));
+  poly(ctx, diamond(cx, top), g);
+
+  ctx.strokeStyle = 'rgba(22, 60, 76, .05)';
+  ctx.lineWidth = 2;
+  poly(ctx, diamond(cx, top));
+  ctx.stroke();
+
+  if (landNext.up || landNext.left || landNext.right) {
+    ctx.strokeStyle = 'rgba(255, 255, 255, .42)';
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    const e = 6;
+    if (landNext.up) {
+      ctx.beginPath();
+      ctx.moveTo(cx - TW / 2 + e, top - TH / 2 + e / 2);
+      ctx.lineTo(cx + TW / 2 - e, top - TH / 2 + e / 2);
+      ctx.stroke();
+    }
+    if (landNext.left) {
+      ctx.beginPath();
+      ctx.moveTo(cx - TW / 2 + e, top - TH / 2 + e / 2);
+      ctx.lineTo(cx - e, top + TH / 2 - e / 2);
+      ctx.stroke();
+    }
+    if (landNext.right) {
+      ctx.beginPath();
+      ctx.moveTo(cx + TW / 2 - e, top - TH / 2 + e / 2);
+      ctx.lineTo(cx + e, top + TH / 2 - e / 2);
+      ctx.stroke();
+    }
+  }
+}
+
+function drawLand(ctx, cx, cy, kind, pal, rand, exposed) {
+  const colors = {
+    s: pal.sand,
+    t: pal.soil,
+    f: pal.field,
+    r: pal.road,
+    h: pal.sand,
+    p: pal.field,
+    palms: pal.field,
+    grove: pal.field,
+    shore: pal.sand,
+  }[kind] || pal.sand;
+
+  // الجوانب: بس عند الحدود، عشان الأرض تطلع قطعة واحدة مش بلاطات مفصولة
+  if (exposed.frontLeft || exposed.frontRight) {
+    const side = (pts, amount) => {
+      const g = ctx.createLinearGradient(cx, cy, cx, cy + THICK);
+      g.addColorStop(0, shade(colors[1], amount));
+      g.addColorStop(1, shade(colors[1], amount - 26));
+      poly(ctx, pts, g);
+    };
+    if (exposed.frontLeft) {
+      side([
+        [cx - TW / 2, cy],
+        [cx, cy + TH / 2],
+        [cx, cy + TH / 2 + THICK],
+        [cx - TW / 2, cy + THICK],
+      ], -20);
+    }
+    if (exposed.frontRight) {
+      side([
+        [cx, cy + TH / 2],
+        [cx + TW / 2, cy],
+        [cx + TW / 2, cy + THICK],
+        [cx, cy + TH / 2 + THICK],
+      ], -42);
+    }
+  }
+
+  const tone = Math.sin(cx * 0.004) * 7 + Math.cos(cy * 0.005) * 6;
+  poly(ctx, diamond(cx, cy), shade(colors[0], tone));
+
+  ctx.save();
+  ctx.beginPath();
+  poly(ctx, diamond(cx, cy));
+  ctx.clip();
+
+  if (kind === 'f' || kind === 'p' || kind === 'palms' || kind === 'grove') {
+    // خطوط الزرع ماشية مع اتجاه البلاطة
+    for (const k of [0.14, 0.38, 0.62, 0.86]) {
+      const [x1, y1] = uv(cx, cy, 0, k);
+      const [x2, y2] = uv(cx, cy, 1, k);
+      ctx.strokeStyle = shade(colors[1], -30);
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+      ctx.strokeStyle = shade(colors[0], 26);
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1 - 1.6);
+      ctx.lineTo(x2, y2 - 1.6);
+      ctx.stroke();
+    }
+    // سنابل
+    ctx.strokeStyle = shade(colors[0], 18);
+    ctx.lineWidth = 1.2;
+    for (let i = 0; i < 14; i++) {
+      const [x, y] = uv(cx, cy, 0.08 + rand() * 0.84, 0.08 + rand() * 0.84);
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + 1.4, y - 3.4 - rand() * 2);
+      ctx.stroke();
+    }
+  } else if (kind === 'r') {
+    // الطريق: تراب مدكوك، أغمق شوية من الرمل
+    ctx.strokeStyle = 'rgba(120, 94, 60, .16)';
+    ctx.lineWidth = 2.4;
+    poly(ctx, diamond(cx, cy));
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255, 246, 226, .18)';
+    ctx.lineWidth = 1.2;
+    for (let i = 0; i < 3; i++) {
+      const [x1, y1] = uv(cx, cy, 0.1, 0.25 + i * 0.25);
+      const [x2, y2] = uv(cx, cy, 0.9, 0.25 + i * 0.25);
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+    }
+    for (let i = 0; i < 7; i++) {
+      const [x, y] = uv(cx, cy, rand(), rand());
+      ctx.beginPath();
+      ctx.arc(x, y, 1 + rand() * 1.7, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(126, 100, 64, .20)';
+      ctx.fill();
+    }
+  } else if (kind === 's' || kind === 'shore') {
+    ctx.fillStyle = 'rgba(156, 124, 78, .18)';
+    for (let i = 0; i < 12; i++) {
+      const [x, y] = uv(cx, cy, rand(), rand());
+      ctx.beginPath();
+      ctx.arc(x, y, 0.7 + rand() * 1.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else {
+    ctx.fillStyle = 'rgba(120, 88, 52, .14)';
+    for (let i = 0; i < 8; i++) {
+      const [x, y] = uv(cx, cy, rand(), rand());
+      ctx.beginPath();
+      ctx.ellipse(x, y, 2 + rand() * 2.4, 1 + rand(), rand(), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // حصى ونجيل خفيف
+    for (let i = 0; i < 3; i++) {
+      const [x, y] = uv(cx, cy, rand(), rand());
+      ctx.fillStyle = 'rgba(96, 76, 52, .26)';
+      ctx.beginPath();
+      ctx.ellipse(x, y, 2.2, 1.4, rand() * 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (kind === 't' && rand() > 0.55) {
+      ctx.strokeStyle = 'rgba(122, 150, 78, .55)';
+      ctx.lineWidth = 1.3;
+      for (let i = 0; i < 5; i++) {
+        const [x, y] = uv(cx, cy, rand(), rand());
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + (rand() - 0.5) * 3, y - 2.6 - rand() * 2.4);
+        ctx.stroke();
+      }
+    }
+    if (rand() > 0.86) {
+      ctx.fillStyle = 'rgba(160, 130, 92, .35)';
+      const [x, y] = uv(cx, cy, 0.2 + rand() * 0.6, 0.2 + rand() * 0.6);
+      ctx.beginPath();
+      ctx.ellipse(x, y, 5, 2.6, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+
+  // حافة خفيفة جدًا على الحدود بس
+  if (exposed.frontLeft || exposed.frontRight) {
+    ctx.strokeStyle = 'rgba(70, 48, 26, .12)';
+    ctx.lineWidth = 1;
+    poly(ctx, diamond(cx, cy));
+    ctx.stroke();
+  }
+}
+
+/* ------------------------------------------------------------- الصندوق --- */
+
+/* ----------------------------------------------------------------- بيوت --- */
+
+function isoBox(ctx, cx, cy, hw, height, pal, opts = {}) {
+  const hh = hw / 2;
+  const top = cy - height;
+  const wallA = opts.wallA || pal.wall[0];
+  const wallB = opts.wallB || pal.wall[1];
+
+  const gl = ctx.createLinearGradient(cx - hw, top, cx, cy);
+  gl.addColorStop(0, wallA);
+  gl.addColorStop(1, shade(wallA, -34));
+  poly(ctx, [[cx - hw, top], [cx, top + hh], [cx, cy + hh], [cx - hw, cy]], gl);
+
+  const gr = ctx.createLinearGradient(cx, top, cx + hw, cy);
+  gr.addColorStop(0, shade(wallB, -16));
+  gr.addColorStop(1, shade(wallB, -46));
+  poly(ctx, [[cx, top + hh], [cx + hw, top], [cx + hw, cy], [cx, cy + hh]], gr);
+
+  const gt = ctx.createLinearGradient(cx, top - hh, cx, top + hh);
+  gt.addColorStop(0, shade(pal.roof, 32));
+  gt.addColorStop(1, shade(pal.roof, 6));
+  poly(ctx, [[cx, top - hh], [cx + hw, top], [cx, top + hh], [cx - hw, top]], gt);
+
+  return { top, hh, hw, height };
+}
+
+function walls(ctx, cx, cy, hw, height, pal, colors) {
+  const hh = hw / 2;
+  const top = cy - height;
+  const wallA = colors.wallA;
+  const wallB = colors.wallB;
+
+  const gl = ctx.createLinearGradient(cx - hw, top, cx, cy);
+  gl.addColorStop(0, wallA);
+  gl.addColorStop(1, shade(wallA, -34));
+  poly(ctx, [[cx - hw, top], [cx, top + hh], [cx, cy + hh], [cx - hw, cy]], gl);
+
+  const gr = ctx.createLinearGradient(cx, top, cx + hw, cy);
+  gr.addColorStop(0, shade(wallB, -16));
+  gr.addColorStop(1, shade(wallB, -46));
+  poly(ctx, [[cx, top + hh], [cx + hw, top], [cx + hw, cy], [cx, cy + hh]], gr);
+
+  return { top, hh };
+}
+
+function roofPlate(ctx, cx, cy, hw, pal, rim = true) {
+  const hh = hw / 2;
+  const pts = [[cx, cy - hh], [cx + hw, cy], [cx, cy + hh], [cx - hw, cy]];
+  const g = ctx.createLinearGradient(cx, cy - hh, cx, cy + hh);
+  g.addColorStop(0, shade(pal.roof, 32));
+  g.addColorStop(1, shade(pal.roof, 6));
+  poly(ctx, pts, g);
+  if (rim) {
+    ctx.strokeStyle = shade(pal.wall[1], -2);
+    ctx.lineWidth = 2.4;
+    poly(ctx, pts);
+    ctx.stroke();
+  }
+}
+
+function windowLeft(ctx, cx, cy, hw, ox, oy, w, h, lit) {
+  const x = cx - hw + ox;
+  const y = cy + oy;
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x + w, y - w / 2);
+  ctx.lineTo(x + w, y - w / 2 + h);
+  ctx.lineTo(x, y + h);
+  ctx.closePath();
+  ctx.fillStyle = lit ? 'rgba(255, 202, 116, .95)' : 'rgba(58, 42, 28, .55)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(60, 42, 26, .3)';
+  ctx.lineWidth = 0.9;
+  ctx.stroke();
+}
+
+function doorRight(ctx, cx, cy, hw, ox, oy, w, h, lit) {
+  const x = cx + ox;
+  const y = cy + oy;
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x + w, y - w / 2);
+  ctx.lineTo(x + w, y - w / 2 - h);
+  ctx.lineTo(x, y - h);
+  ctx.closePath();
+  ctx.fillStyle = lit ? 'rgba(255, 190, 104, .92)' : '#4c6f68';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(24, 40, 36, .45)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+}
+
+function drawHouse(ctx, cx, cy, pal, rand, kind) {
+  const lit = pal.night || pal.lamp > 0.3;
+  const tall = false;
+  const hw = 17;
+  const lower = 22 + rand() * 9;
+  const upper = 13;
+  const whitewash = rand() > 0.6;
+  const colors = {
+    wallA: whitewash ? shade(pal.wall[0], 28) : pal.wall[0],
+    wallB: whitewash ? shade(pal.wall[1], 22) : pal.wall[1],
+  };
+
+  // ساحة البيت
+  ctx.fillStyle = 'rgba(255, 248, 232, .16)';
+  ctx.beginPath();
+  ctx.ellipse(cx, cy + 3, hw + 9, (hw + 9) / 2, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // الدور الأرضي
+  const lowerBox = walls(ctx, cx, cy, hw, lower, pal, colors);
+
+  // الدور التاني (أضيق شوية، جوّه نفس الحيطة)
+  let topY = lowerBox.top;
+  let topHw = hw;
+  let topCx = cx;
+  if (tall) {
+    topHw = hw - 4;
+    topCx = cx - 1;
+    const upperBox = walls(ctx, topCx, lowerBox.top + 1, topHw, upper, pal, {
+      wallA: shade(colors.wallA, 4),
+      wallB: shade(colors.wallB, -4),
+    });
+    topY = upperBox.top;
+    // حافة بين الدورين
+    ctx.strokeStyle = 'rgba(120, 92, 60, .35)';
+    ctx.lineWidth = 1.4;
+    poly(ctx, [[topCx - topHw, lowerBox.top], [topCx, lowerBox.top + topHw / 2], [topCx + topHw, lowerBox.top], [topCx, lowerBox.top - topHw / 2]]);
+    ctx.stroke();
+  }
+
+  // السطح
+  roofPlate(ctx, topCx, topY, topHw - 1.2, pal);
+
+  // قلال وسلم وهدوم على السطح
+  ctx.fillStyle = '#c98a4e';
+  ctx.beginPath();
+  ctx.ellipse(topCx - 5, topY - 1, 2.8, 2, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#b8703f';
+  ctx.beginPath();
+  ctx.ellipse(topCx - 1, topY - 3, 2.2, 1.6, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  if (rand() > 0.55) {
+    ctx.strokeStyle = 'rgba(90, 70, 50, .4)';
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.moveTo(topCx - 9, topY - 1);
+    ctx.lineTo(topCx + 1, topY - 5);
+    ctx.stroke();
+    const cloths = ['#efe8d8', '#c96b4e', '#5b83a6'];
+    for (let i = 0; i < 3; i++) {
+      ctx.fillStyle = cloths[i];
+      ctx.beginPath();
+      ctx.moveTo(topCx - 7.5 + i * 2.8, topY - 1.8 - i * 1.4);
+      ctx.lineTo(topCx - 6 + i * 2.8, topY - 2.5 - i * 1.4);
+      ctx.lineTo(topCx - 6 + i * 2.8, topY + 0.4 - i * 1.4);
+      ctx.lineTo(topCx - 7.5 + i * 2.8, topY + 1.1 - i * 1.4);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  // الباب والشبابيك على الدور الأرضي
+  doorRight(ctx, cx, cy, hw, 4, 1, 5, 10, lit);
+  windowLeft(ctx, cx, cy, hw, 6, -6, 3.6, 4.6, lit);
+
+  if (kind === 'shop') {
+    // مظلة فوق الباب
+    const ay = cy - 11;
+    for (let i = 0; i < 4; i++) {
+      ctx.fillStyle = i % 2 ? '#f8f1df' : '#c2543a';
+      ctx.beginPath();
+      ctx.moveTo(cx + 3 + i * 3.2, ay - i * 1.6);
+      ctx.lineTo(cx + 3 + (i + 1) * 3.2, ay - (i + 1) * 1.6);
+      ctx.lineTo(cx + 3 + (i + 1) * 3.2, ay - (i + 1) * 1.6 + 5.5);
+      ctx.lineTo(cx + 3 + i * 3.2, ay - i * 1.6 + 5.5);
+      ctx.closePath();
+      ctx.fill();
+    }
+    isoBox(ctx, cx + 13, cy + 4, 5, 7, pal, { wallA: '#cb9d60', wallB: '#b0854c' });
+    isoBox(ctx, cx + 19, cy + 1, 4, 5.5, pal, { wallA: '#d6a869', wallB: '#b78c53' });
+    return { lamps: lit ? [{ x: cx + 8, y: lowerBox.top + 10, r: 15 }] : [] };
+  }
+
+  if (kind === 'mosque') {
+    const domeY = topY - topHw / 2;
+    const dg = ctx.createRadialGradient(cx - 5, domeY - 12, 2, cx, domeY - 4, 20);
+    dg.addColorStop(0, '#f8efdc');
+    dg.addColorStop(1, '#cdb894');
+    ctx.fillStyle = dg;
+    ctx.beginPath();
+    ctx.ellipse(cx, domeY + 4, 15, 14, 0, Math.PI, 0);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(120, 100, 72, .3)';
+    ctx.lineWidth = 1.1;
+    ctx.stroke();
+    ctx.fillStyle = '#a08a66';
+    ctx.beginPath();
+    ctx.arc(cx, domeY - 12, 1.9, 0, Math.PI * 2);
+    ctx.fill();
+
+    const mx = cx - 19;
+    const my = cy + 4;
+    const mb = isoBox(ctx, mx, my, 5, 62, pal, { wallA: '#f6ecd6', wallB: '#ded0b2' });
+    ctx.fillStyle = shade(pal.roof, 14);
+    ctx.beginPath();
+    ctx.ellipse(mx, mb.top + 12, 8.5, 4.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#f2e6cc';
+    ctx.beginPath();
+    ctx.moveTo(mx - 4, mb.top + 4);
+    ctx.lineTo(mx, mb.top - 9);
+    ctx.lineTo(mx + 4, mb.top + 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#ded0ac';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(mx, mb.top - 12, 3.2, Math.PI * 0.12, Math.PI * 0.92);
+    ctx.stroke();
+    return { lamps: [{ x: mx, y: mb.top - 4, r: 20 }] };
+  }
+
+  if (kind === 'mill') {
+    const tb = isoBox(ctx, cx - 3, cy - 3, 9, 44, pal, { wallA: '#f6e9cf', wallB: '#dccbaa' });
+    ctx.fillStyle = 'rgba(70, 52, 32, .5)';
+    ctx.beginPath();
+    ctx.ellipse(cx - 3, tb.top + 22, 2.6, 3.6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    return { sails: { x: cx - 3, y: tb.top - 8, r: 18 } };
+  }
+
+  if (kind === 'dock') {
+    ctx.strokeStyle = '#a8763f';
+    ctx.lineWidth = 3.2;
+    for (let i = 0; i < 4; i++) {
+      ctx.beginPath();
+      ctx.moveTo(cx + 14, cy + 3 + i * 2.6);
+      ctx.lineTo(cx + 32, cy + 12 + i * 2.6);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = '#8a5c31';
+    ctx.lineWidth = 2.4;
+    for (const dx of [18, 27]) {
+      ctx.beginPath();
+      ctx.moveTo(cx + dx, cy + 8 + (dx - 14) * 0.5);
+      ctx.lineTo(cx + dx, cy + 18 + (dx - 14) * 0.5);
+      ctx.stroke();
+    }
+    return { boats: { x: cx + 40, y: cy + 20 } };
+  }
+
+  return { lamps: lit ? [{ x: cx - 5, y: lowerBox.top + 8, r: 14 }] : [] };
+}
+
+function drawPalm(ctx, cx, cy, pal, rand, scale = 1) {
+  const h = (30 + rand() * 12) * scale;
+  const lean = (rand() - 0.5) * 12;
+  ctx.strokeStyle = pal.trunk;
+  ctx.lineWidth = 4 * scale;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.quadraticCurveTo(cx + lean * 0.4, cy - h * 0.55, cx + lean, cy - h);
+  ctx.stroke();
+
+  const tipX = cx + lean;
+  const tipY = cy - h;
+  for (let i = 0; i < 8; i++) {
+    const a = -Math.PI * 1.0 + (i / 7) * Math.PI * 1.0;
+    const len = (15 + rand() * 6) * scale;
+    const ex = tipX + Math.cos(a) * len;
+    const ey = tipY + Math.sin(a) * len * 0.58;
+    ctx.strokeStyle = i % 2 ? pal.frond[0] : pal.frond[1];
+    ctx.lineWidth = 3.4 * scale;
+    ctx.beginPath();
+    ctx.moveTo(tipX, tipY);
+    ctx.quadraticCurveTo((tipX + ex) / 2 + 2, (tipY + ey) / 2 - 6 * scale, ex, ey);
+    ctx.stroke();
+  }
+  // بلح
+  ctx.fillStyle = '#b4652f';
+  for (let i = 0; i < 3; i++) {
+    ctx.beginPath();
+    ctx.arc(tipX + 2 + i * 1.6, tipY + 3 + i, 1.6 * scale, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawReeds(ctx, cx, cy, pal, rand) {
+  ctx.strokeStyle = pal.frond[1];
+  ctx.lineWidth = 1.9;
+  for (let i = 0; i < 7; i++) {
+    const [x, y] = uv(cx, cy, 0.1 + rand() * 0.8, 0.1 + rand() * 0.8);
+    const h = 8 + rand() * 8;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.quadraticCurveTo(x + 2, y - h / 2, x + (rand() - 0.5) * 6, y - h);
+    ctx.stroke();
+  }
+}
+
+function drawShrub(ctx, cx, cy, pal, rand) {
+  ctx.fillStyle = shade(pal.frond[1], -6);
+  for (let i = 0; i < 3; i++) {
+    ctx.beginPath();
+    ctx.arc(cx - 6 + rand() * 12, cy - 2 + rand() * 4, 2.6 + rand() * 1.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+/* ------------------------------------------------------------------ ظل --- */
+
+function castShadow(ctx, cx, cy, w, alpha = 0.12) {
+  const hh = w / 2;
+  ctx.fillStyle = `rgba(40, 26, 12, ${alpha})`;
+  ctx.beginPath();
+  ctx.moveTo(cx - w, cy);
+  ctx.lineTo(cx + w * 0.15, cy + hh * 0.9);
+  ctx.lineTo(cx + w * 1.25, cy + hh * 0.45);
+  ctx.lineTo(cx + w * 0.2, cy - hh * 0.1);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function shadow(ctx, cx, cy, w, alpha = 0.15) {
+  ctx.fillStyle = `rgba(40, 28, 16, ${alpha})`;
+  ctx.beginPath();
+  ctx.ellipse(cx, cy + 3, w, w * 0.44, 0, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+/* ------------------------------------------------------- رسم الخريطة كلها --- */
+
+export function mapBounds(width, height) {
+  const minX = -(height - 1) * (TW / 2) - TW / 2 - 30;
+  const maxX = (width - 1) * (TW / 2) + TW / 2 + 80;
+  const minY = -TOP_MARGIN;
+  const maxY = (width + height - 2) * (TH / 2) + TH / 2 + THICK + 26;
+  return { minX, minY, w: maxX - minX, h: maxY - minY };
+}
+
+/**
+ * يرسم الخريطة كلها مرة واحدة في كانفس مخزّن، ويرجّع مواضع الحاجات
+ * المتحركة: طواحين، مراكب، مداخن، لمبات.
+ */
+export function buildStatic(width, height, cells, preset) {
+  const pal = PRESETS[preset];
+  const bounds = mapBounds(width, height);
+  const canvas = document.createElement('canvas');
+  const scale = Math.min(2, window.devicePixelRatio || 1);
+  canvas.width = Math.ceil(bounds.w * scale);
+  canvas.height = Math.ceil(bounds.h * scale);
+  const ctx = canvas.getContext('2d');
+  ctx.scale(scale, scale);
+  ctx.translate(-bounds.minX, -bounds.minY);
+
+  const movers = { sails: [], boats: [], chimneys: [], lamps: [] };
+
+  const solid = (x, y) => {
+    const row = cells[y];
+    if (!row) return false;
+    const cell = row[x];
+    return Boolean(cell) && cell.base !== '.' && cell.base !== 'w';
+  };
+  const water = (x, y) => {
+    const row = cells[y];
+    if (!row) return false;
+    const cell = row[x];
+    return Boolean(cell) && cell.base === 'w';
+  };
+
+  // ظل الأرضية
+  const c = tileCenter(width / 2 - 0.5, height / 2 - 0.5);
+  ctx.fillStyle = 'rgba(46, 30, 16, .13)';
+  ctx.beginPath();
+  ctx.ellipse(c.cx, c.cy + THICK + 20, (width + height) * 11.2, (width + height) * 4.7, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  for (let s = 0; s <= width + height - 2; s++) {
+    for (let x = 0; x < width; x++) {
+      const y = s - x;
+      if (y < 0 || y >= height) continue;
+      const cell = cells[y][x];
+      if (!cell || cell.base === '.') continue;
+      const { cx, cy } = tileCenter(x, y);
+      const rand = seeded((x * 73856093) ^ (y * 19349663) ^ 0x9e3779b9);
+
+      if (cell.base === 'w') {
+        drawWater(
+          ctx, cx, cy, pal,
+          { up: solid(x, y - 1), left: solid(x - 1, y), right: solid(x + 1, y) },
+          { frontLeft: !cells[y + 1] || !cells[y + 1][x], frontRight: !cells[y][x + 1] },
+        );
+        continue;
+      }
+
+      drawLand(ctx, cx, cy, cell.base, pal, rand, {
+        frontLeft: !solid(x, y + 1) || water(x, y + 1),
+        frontRight: !solid(x + 1, y) || water(x + 1, y),
+      });
+
+      if (cell.base === 'h') {
+        shadow(ctx, cx, cy + 4, 17, 0.18);
+        const extra = drawHouse(ctx, cx, cy, pal, rand, cell.kind);
+        if (extra?.sails) movers.sails.push(extra.sails);
+        if (extra?.boats) movers.boats.push(extra.boats);
+        if (extra?.lamps) movers.lamps.push(...extra.lamps);
+        if (cell.kind === 'h' || cell.kind === 'shop' || cell.kind === 'mill') {
+          movers.chimneys.push({ x: cx + 7, y: cy - 30, seed: x * 31 + y * 17 });
+        }
+      } else if (cell.base === 'p') {
+        shadow(ctx, cx, cy + 3, 13, 0.14);
+        drawPalm(ctx, cx - 5, cy + 2, pal, rand, 1);
+        if (cell.kind === 'grove') drawPalm(ctx, cx + 10, cy + 7, pal, seeded(rand() * 1e9), 0.85);
+      } else if (cell.kind === 'palms') {
+        shadow(ctx, cx, cy + 3, 11, 0.12);
+        drawPalm(ctx, cx + 9, cy + 2, pal, rand, 0.85);
+      } else if (cell.kind === 'shore') {
+        drawReeds(ctx, cx, cy, pal, rand);
+      } else if ((cell.base === 't' || cell.base === 's') && rand() > 0.72) {
+        drawShrub(ctx, cx, cy, pal, rand);
+      }
+    }
+  }
+
+  // نحوّل مواضع المتحركات لمساحة الكانفس المخزّن نفسه
+  const dx = -bounds.minX;
+  const dy = -bounds.minY;
+  for (const list of [movers.sails, movers.boats, movers.chimneys, movers.lamps]) {
+    for (const item of list) {
+      item.x += dx;
+      item.y += dy;
+    }
+  }
+
+  return { canvas, bounds, movers, scale };
+}
+
+
+/* ------------------------------------------------------------ ورق مرسوم --- */
+
+let paperPattern = null;
+
+/** ورق مصنوع بالكود: نسيج خفيف بيتكرر على الشاشة. */
+export function paperPatternFor(ctx) {
+  if (paperPattern) return paperPattern;
+  const size = 220;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const x = canvas.getContext('2d');
+  x.fillStyle = '#ffffff';
+  x.fillRect(0, 0, size, size);
+  const rand = seeded(9137);
+  for (let i = 0; i < 2600; i++) {
+    const px = rand() * size;
+    const py = rand() * size;
+    const dark = rand();
+    x.fillStyle = dark > 0.55 ? `rgba(120, 96, 66, ${0.05 + rand() * 0.1})` : `rgba(255, 252, 244, ${0.2 + rand() * 0.3})`;
+    x.beginPath();
+    x.arc(px, py, 0.5 + rand() * 1.5, 0, Math.PI * 2);
+    x.fill();
+  }
+  // ألياف الورق
+  x.strokeStyle = 'rgba(120, 96, 66, .07)';
+  x.lineWidth = 0.7;
+  for (let i = 0; i < 60; i++) {
+    const px = rand() * size;
+    const py = rand() * size;
+    x.beginPath();
+    x.moveTo(px, py);
+    x.quadraticCurveTo(px + (rand() - 0.5) * 40, py + (rand() - 0.5) * 14, px + (rand() - 0.5) * 70, py + (rand() - 0.5) * 22);
+    x.stroke();
+  }
+  paperPattern = ctx.createPattern(canvas, 'repeat');
+  return paperPattern;
+}
+
+export function drawPaper(ctx, w, h, preset) {
+  const pattern = paperPatternFor(ctx);
+  ctx.save();
+  ctx.globalCompositeOperation = 'multiply';
+  ctx.globalAlpha = PRESETS[preset].night ? 0.32 : 0.24;
+  ctx.fillStyle = pattern;
+  ctx.fillRect(0, 0, w, h);
+  ctx.restore();
+}
+
+/** ضبابة هادية بتعدّي على الأرض من وقت للتاني. */
+export function drawFog(ctx, fog, preset) {
+  if (!fog || fog.life <= 0) return;
+  const fade = Math.min(1, Math.min(fog.life, 1 - fog.life) * 3.2);
+  const pal = PRESETS[preset];
+  const tone = pal.night ? '215, 228, 240' : '255, 253, 246';
+  for (let i = 0; i < fog.blobs.length; i++) {
+    const blob = fog.blobs[i];
+    const x = fog.x + blob.dx + Math.sin(fog.t * 0.5 + blob.phase) * 9;
+    const y = fog.y + blob.dy + Math.cos(fog.t * 0.4 + blob.phase) * 5;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, blob.r);
+    g.addColorStop(0, `rgba(${tone}, ${0.30 * fade})`);
+    g.addColorStop(0.6, `rgba(${tone}, ${0.16 * fade})`);
+    g.addColorStop(1, `rgba(${tone}, 0)`);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, y, blob.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+/** نخيل بعيد باهت ورا الخريطة، بيدي إحساس بالمسافة. */
+export function drawFarPalms(ctx, width, height, preset) {
+  const pal = PRESETS[preset];
+  const rand = seeded(width * 31 + height * 17);
+  const count = Math.max(3, Math.round(width * 0.4));
+  ctx.save();
+  ctx.globalAlpha = 0.14;
+  for (let i = 0; i < count; i++) {
+    const x = -(height - 1) * (TW / 2) + rand() * (width + height) * (TW / 2) * 0.95;
+    const y = -26 - rand() * 26;
+    const h = 26 + rand() * 18;
+    ctx.strokeStyle = pal.frond[1];
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x, y - h);
+    ctx.stroke();
+    for (let k = 0; k < 5; k++) {
+      const a = -Math.PI + (k / 4) * Math.PI;
+      ctx.beginPath();
+      ctx.moveTo(x, y - h);
+      ctx.quadraticCurveTo(x + Math.cos(a) * 7, y - h - 6, x + Math.cos(a) * 13, y - h + 2);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+/* ------------------------------------------------------ طبقات متحركة/نور --- */
+
+export function drawSky(ctx, w, h, preset) {
+  const pal = PRESETS[preset];
+  const g = ctx.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, pal.sky[0]);
+  g.addColorStop(1, pal.sky[1]);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
+}
+
+export function drawHaze(ctx, w, h, preset) {
+  ctx.fillStyle = PRESETS[preset].haze;
+  ctx.fillRect(0, 0, w, h);
+}
+
+export function drawVignette(ctx, w, h, preset) {
+  const g = ctx.createRadialGradient(w / 2, h * 0.45, Math.min(w, h) * 0.32, w / 2, h * 0.5, Math.max(w, h) * 0.8);
+  g.addColorStop(0, 'rgba(0,0,0,0)');
+  g.addColorStop(1, PRESETS[preset].shade);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
+}
+
+export function drawSail(ctx, cx, cy, angle, r) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(angle);
+  for (let i = 0; i < 4; i++) {
+    ctx.rotate(Math.PI / 2);
+    ctx.fillStyle = 'rgba(252, 246, 230, .94)';
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(r, -3.4);
+    ctx.lineTo(r, 4.4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(120, 96, 60, .45)';
+    ctx.lineWidth = 1.1;
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#8a6640';
+  ctx.beginPath();
+  ctx.arc(0, 0, 2.6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+export function drawBoat(ctx, cx, cy, bob) {
+  ctx.save();
+  ctx.translate(cx, cy + Math.sin(bob) * 1.8);
+  ctx.fillStyle = 'rgba(20, 50, 60, .18)';
+  ctx.beginPath();
+  ctx.ellipse(0, 5, 13, 4, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#8d5f34';
+  ctx.beginPath();
+  ctx.moveTo(-13, 0);
+  ctx.quadraticCurveTo(0, 8, 14, -1);
+  ctx.lineTo(10, 4);
+  ctx.quadraticCurveTo(0, 10, -10, 4);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = 'rgba(252, 248, 236, .96)';
+  ctx.beginPath();
+  ctx.moveTo(1, -1);
+  ctx.quadraticCurveTo(10, -15, 2, -20);
+  ctx.quadraticCurveTo(-3, -11, 1, -1);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(120, 96, 60, .5)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.strokeStyle = '#7a5330';
+  ctx.beginPath();
+  ctx.moveTo(1, -1);
+  ctx.lineTo(1, -21);
+  ctx.stroke();
+  ctx.restore();
+}
+
+export function drawSmoke(ctx, x, y, life, pal) {
+  const a = Math.max(0, 1 - life) * 0.3;
+  ctx.fillStyle = pal.night ? `rgba(186, 196, 210, ${a * 0.9})` : `rgba(255, 252, 244, ${a})`;
+  ctx.beginPath();
+  ctx.arc(x, y, 2 + life * 7, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+export function drawGlow(ctx, x, y, r, alpha) {
+  if (alpha <= 0.01) return;
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, `rgba(255, 196, 106, ${alpha})`);
+  g.addColorStop(1, 'rgba(255, 196, 106, 0)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+export function drawWalker(ctx, x, y, phase, coat) {
+  const bob = Math.sin(phase) * 0.8;
+  ctx.save();
+  ctx.translate(x, y + bob);
+  ctx.fillStyle = 'rgba(40, 28, 16, .16)';
+  ctx.beginPath();
+  ctx.ellipse(0, 2.4, 3.6, 1.7, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = coat;
+  ctx.beginPath();
+  ctx.moveTo(-2.8, 1.4);
+  ctx.lineTo(-1.8, -7);
+  ctx.lineTo(1.8, -7);
+  ctx.lineTo(2.8, 1.4);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#c98f63';
+  ctx.beginPath();
+  ctx.arc(0, -8.8, 2.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+export function drawBird(ctx, x, y, flap) {
+  ctx.strokeStyle = 'rgba(60, 60, 70, .5)';
+  ctx.lineWidth = 1.3;
+  const w = 4 + flap * 1.8;
+  ctx.beginPath();
+  ctx.moveTo(x - w, y);
+  ctx.quadraticCurveTo(x - w / 2, y - 2.6, x, y);
+  ctx.quadraticCurveTo(x + w / 2, y - 2.6, x + w, y);
+  ctx.stroke();
+}

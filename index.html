@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#e9c9a4">
+<title>حِتّة — الوَن أرضك والقرية تكبر لوحدها</title>
+<meta name="description" content="حِتّة: لعبة تلوين أرض بهدوء. تلّون مية ورمل وزرع وبيوت، والقرية بتتبني لوحدها حسب اللي حوالين كل بلاطة. مفيش وقت ولا خسارة.">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body data-preset="noon">
+
+<canvas id="stage" aria-label="أرض حِتّة"></canvas>
+
+<header class="hud top">
+  <div class="brand">
+    <span class="logo" aria-hidden="true"></span>
+    <div class="titles">
+      <h1>حِتّة</h1>
+      <p>الوَن أرضك… والقرية تكبر لوحدها</p>
+    </div>
+  </div>
+  <div class="actions">
+    <button id="undoBtn" type="button" title="تراجع" aria-label="تراجع">↺</button>
+    <button id="timeBtn" type="button" title="غيّر الوقت" aria-label="غيّر الوقت"><span id="timeLabel">نهار</span></button>
+    <button id="shareBtn" type="button" title="كود الحتة" aria-label="كود الحتة">⤴</button>
+    <button id="helpBtn" type="button" title="القواعد" aria-label="القواعد">؟</button>
+  </div>
+</header>
+
+<p class="hint" id="hint">دوس على الأرض وحُط بيت أو طريق أو زرع… وشوف البيوت بتتغيّر لوحدها</p>
+
+<footer class="hud bottom">
+  <div class="palette" id="palette" role="toolbar" aria-label="الفرشاة"></div>
+</footer>
+
+<div class="sheet" id="shareSheet" role="dialog" aria-modal="true" aria-labelledby="shareTitle">
+  <div class="sheet-card">
+    <button class="close" type="button" data-close aria-label="اقفل">✕</button>
+    <h2 id="shareTitle">كود الحتة</h2>
+    <p>الكود ده هو أرضك كلها في سطر. ابعته لحد يفتح بيه نفس الحتة.</p>
+    <textarea id="codeOut" rows="3" readonly dir="ltr"></textarea>
+    <button id="copyBtn" class="wide" type="button">انسخ الكود</button>
+    <hr>
+    <h2>افتح حتة حد تاني</h2>
+    <textarea id="codeIn" rows="2" dir="ltr" placeholder="الصق الكود هنا"></textarea>
+    <button id="importBtn" class="wide ghost" type="button">حمّل الحتة</button>
+  </div>
+</div>
+
+<div class="sheet" id="rulesSheet" role="dialog" aria-modal="true" aria-labelledby="rulesTitle">
+  <div class="sheet-card">
+    <button class="close" type="button" data-close aria-label="اقفل">✕</button>
+    <h2 id="rulesTitle">إزاي القرية بتكبر؟</h2>
+    <p>إنت مش بتبني… إنت بتلوّن. كل بلاطة بتبص على اللي حواليها وتقرّر تبقى إيه:</p>
+    <ul id="ruleList"></ul>
+    <p class="small">ومرات الضبابة بتعدّي على أرضك وتسيب وراها نخل أو بيت… من غير ما تطلب منها. مفيش وقت ولا خسارة، وأي غلطة بترجعها بزرار التراجع.</p>
+    <button id="clearBtn" class="wide ghost" type="button">فضّي الأرض</button>
+  </div>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script type="module" src="js/game.js"></script>
+</body>
+</html>
