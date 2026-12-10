@@ -2973,6 +2973,27 @@ export function drawDragonfly(ctx, x, y, t, seed) {
   ctx.fill();
 }
 
+/** غبار خفيف بيطلع من الأرض أول ما تحط حاجة: حلقة بتتوسّع وحبيبات بتطير. */
+export function drawDustPuff(ctx, x, y, p, seed) {
+  const a = 1 - p;
+  if (a <= 0) return;
+  ctx.strokeStyle = `rgba(118, 90, 54, ${0.42 * a})`;
+  ctx.lineWidth = 0.6 + 1.3 * a;
+  ctx.beginPath();
+  ctx.ellipse(x, y, 5 + p * 16, (5 + p * 16) * 0.46, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = `rgba(134, 104, 66, ${0.62 * a})`;
+  for (let i = 0; i < 5; i++) {
+    const ang = seed + i * 1.9;
+    const r = 2.5 + p * 11;
+    const gx = x + Math.cos(ang) * r;
+    const gy = y + Math.sin(ang) * r * 0.46 - p * 8;
+    ctx.beginPath();
+    ctx.arc(gx, gy, 0.8 + 0.5 * a, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
 /** فراشة فوق الزرع: جناحين بيتفتحوا ويقفلوا، وطيران متعرّج. */
 export function drawButterfly(ctx, x, y, t, seed, color) {
   const px = x + Math.sin(t * 0.9 + seed) * 7;

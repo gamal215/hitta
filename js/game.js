@@ -27,6 +27,7 @@ const state = {
   wind: [],
   windAt: 0,
   puffs: [],
+  dust: [],
   birds: [],
   waterTiles: [],
   houses: [],
@@ -548,6 +549,14 @@ let strokeUndo = null;
 const pointers = new Map();
 let pinchStart = null;
 
+/** رجّة خفيفة تحت الصباع مع كل بلاطة — بتحس إن الأرض قبلت اللمسة. */
+function buzz(ms) {
+  try {
+    if (sound.isMuted && sound.isMuted()) return;
+    if (navigator.vibrate) navigator.vibrate(ms);
+  } catch (err) { /* مفيش هزّاز؟ مفيش مشكلة */ }
+}
+
 function beginStroke() {
   strokeUndo = clone(state.grid);
 }
@@ -557,6 +566,10 @@ function paint(x, y) {
   state.grid[y][x] = state.brush;
   const pitches = { h: 1, r: 1.12, f: 0.92, p: 1.2, w: 0.82, s: 1.05, t: 0.95, '.': 0.7 };
   sound.buildThunk(pitches[state.brush] || 1);
+  buzz(7);
+  const ctr = art.tileCenter(x, y);
+  state.dust.push({ x: ctr.cx, y: ctr.cy + 3, t0: null, seed: ((x * 1.7 + y * 2.3) % 6.28) });
+  if (state.dust.length > 24) state.dust.shift();
   rebuild();
   if (!state.painted) {
     state.painted = true;
@@ -924,6 +937,16 @@ function render() {
     }
   }
 
+  // غبار اللمس: بيطلع من البلاطة اللي لسه بتتحط
+  if (state.dust.length) {
+    // الساعة بتبدأ من أول فريم بعد ما الخريطة تتبني، مش من لحظة اللمس
+    state.dust = state.dust.filter((d) => d.t0 === null || state.t - d.t0 < 0.9);
+    for (const d of state.dust) {
+      if (d.t0 === null) d.t0 = state.t;
+      art.drawDustPuff(ctx, d.x + dx, d.y + dy, (state.t - d.t0) / 0.9, d.seed);
+    }
+  }
+
   // بوص الشط بيتمايل مع نفس النسيم (مواضعه في مساحة الخريطة المخزّنة)
   const gustNow = state.gust || 0.5;
   for (const reed of statics.movers.reeds || []) {
@@ -1126,7 +1149,7 @@ window.__frameErrors = 0;
 window.__err = window.__err || null;
 
 function debugTitle() {
-  document.title = `err=${window.__err || 'none'} ferr=${window.__frameErrors} t=${state.t.toFixed(2)} w0=${state.walkers[0] ? state.walkers[0].fx.toFixed(2)+','+state.walkers[0].fy.toFixed(2) : 'x'} palms=${statics ? statics.movers.palms.length : 0} anim=${state.animals.length} boats=${state.riverBoats.length} walkers=${state.walkers.length} crit=${state.critters ? state.critters.length : 0} df=${state.critters ? state.critters.filter((c) => c.kind === 'dragonfly').length : 0} bf=${state.critters ? state.critters.filter((c) => c.kind === 'butterfly').length : 0}`;
+  document.title = `err=${window.__err || 'none'} ferr=${window.__frameErrors} t=${state.t.toFixed(2)} w0=${state.walkers[0] ? state.walkers[0].fx.toFixed(2)+','+state.walkers[0].fy.toFixed(2) : 'x'} palms=${statics ? statics.movers.palms.length : 0} anim=${state.animals.length} boats=${state.riverBoats.length} walkers=${state.walkers.length} crit=${state.critters ? state.critters.length : 0} df=${state.critters ? state.critters.filter((c) => c.kind === 'dragonfly').length : 0} dust=${state.dust ? state.dust.length : 0} bf=${state.critters ? state.critters.filter((c) => c.kind === 'butterfly').length : 0}`;
 }
 
 function frame(now) {
@@ -1406,6 +1429,7 @@ function wire() {
       return;
     }
     state.grid = lastGrid;
+    buzz(14);
     rebuild();
     save();
   });
