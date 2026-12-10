@@ -772,6 +772,32 @@ function windowLeft(ctx, cx, cy, hw, ox, oy, w, h, lit) {
   ctx.moveTo(x - 0.8, y + h + 0.6);
   ctx.lineTo(x + w + 0.8, y - w / 2 + h + 0.6);
   ctx.stroke();
+  // ضلفتين خشب مفتوحتين على الحيطة، واحدة على كل جنب
+  const sw = 2.1;
+  for (const side of [-1, 1]) {
+    const bx = side < 0 ? x - sw - 0.6 : x + w + 0.6;
+    const by = side < 0 ? y + (sw + 0.6) / 2 : y - w / 2 - 0.6 / 2;
+    ctx.beginPath();
+    ctx.moveTo(bx, by);
+    ctx.lineTo(bx + sw, by - sw / 2);
+    ctx.lineTo(bx + sw, by - sw / 2 - h);
+    ctx.lineTo(bx, by - h);
+    ctx.closePath();
+    ctx.fillStyle = lit ? 'rgba(190, 140, 86, .9)' : 'rgba(122, 82, 46, .92)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(40, 24, 12, .6)';
+    ctx.lineWidth = 0.9;
+    ctx.stroke();
+    // عارضتين صغيرتين على الضلفة
+    ctx.strokeStyle = 'rgba(40, 24, 12, .35)';
+    ctx.lineWidth = 0.5;
+    ctx.beginPath();
+    ctx.moveTo(bx + 0.4, by - h * 0.3);
+    ctx.lineTo(bx + sw - 0.4, by - sw / 2 - h * 0.3);
+    ctx.moveTo(bx + 0.4, by - h * 0.72);
+    ctx.lineTo(bx + sw - 0.4, by - sw / 2 - h * 0.72);
+    ctx.stroke();
+  }
 }
 
 function doorRight(ctx, cx, cy, hw, ox, oy, w, h, lit) {
@@ -802,11 +828,34 @@ function doorRight(ctx, cx, cy, hw, ox, oy, w, h, lit) {
   ctx.moveTo(x + w * 0.5, y - h * 0.5);
   ctx.lineTo(x + w * 0.5 + w, y - w / 2 - h * 0.5);
   ctx.stroke();
-  ctx.strokeStyle = 'rgba(70, 52, 32, .4)';
-  ctx.lineWidth = 1.6;
+  // درجة حجر بارزة تحت الباب: وش قدامي ووش فوقي
   ctx.beginPath();
-  ctx.moveTo(x - 2, y + 1.2);
-  ctx.lineTo(x + w + 1, y - w / 2 + 1.2);
+  ctx.moveTo(x - 1.6, y + 0.8);
+  ctx.lineTo(x + w + 1.4, y - w / 2 + 0.8);
+  ctx.lineTo(x + w + 1.4, y - w / 2 + 2.6);
+  ctx.lineTo(x - 1.6, y + 2.6);
+  ctx.closePath();
+  ctx.fillStyle = lit ? 'rgba(226, 208, 176, .95)' : 'rgba(186, 170, 142, .95)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(46, 30, 16, .45)';
+  ctx.lineWidth = 0.9;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(x - 1.6, y + 2.6);
+  ctx.lineTo(x + w + 1.4, y - w / 2 + 2.6);
+  ctx.lineTo(x + w + 1.4, y - w / 2 + 3.6);
+  ctx.lineTo(x - 1.6, y + 3.6);
+  ctx.closePath();
+  ctx.fillStyle = lit ? 'rgba(196, 176, 142, .95)' : 'rgba(154, 138, 112, .95)';
+  ctx.fill();
+  // حلق الباب: قايمين خشب على الجنبين
+  ctx.strokeStyle = 'rgba(88, 56, 28, .85)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(x - 0.7, y + 1.4);
+  ctx.lineTo(x - 0.7, y - h + 1.4);
+  ctx.moveTo(x + w + 0.7, y - w / 2 + 1.4);
+  ctx.lineTo(x + w + 0.7, y - w / 2 - h + 1.4);
   ctx.stroke();
 }
 
