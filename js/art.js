@@ -14,7 +14,7 @@ let curSun = 0.15;
 export const PRESETS = {
   dawn: {
     name: 'فجر',
-    sky: ['#fbe6d2', '#e7b28a'],
+    sky: ['#7b9cbe', '#f3c8a4', '#ffdcaa'],
     haze: 'rgba(255, 186, 138, .18)',
     shade: 'rgba(92, 52, 30, .16)',
     water: ['#a9c9d2', '#6f9aad'],
@@ -754,6 +754,24 @@ function windowLeft(ctx, cx, cy, hw, ox, oy, w, h, lit) {
   ctx.strokeStyle = 'rgba(44, 28, 14, .62)';
   ctx.lineWidth = 1.15;
   ctx.stroke();
+  // ضلفة وشيش: عارضة في النص وشبّاك مقسوم، عشان يبان شباك حقيقي مش مستطيل
+  const midX = x + w / 2;
+  const midY = y - w / 4 + h / 2;
+  ctx.strokeStyle = lit ? 'rgba(150, 96, 40, .5)' : 'rgba(232, 222, 200, .28)';
+  ctx.lineWidth = 0.7;
+  ctx.beginPath();
+  ctx.moveTo(midX, midY);
+  ctx.lineTo(midX, midY + h);
+  ctx.moveTo(x, y + h * 0.52);
+  ctx.lineTo(x + w, y - w / 2 + h * 0.52);
+  ctx.stroke();
+  // حرف الشباك تحت: خط رفيع بيثبّت الشباك في الحيطة
+  ctx.strokeStyle = 'rgba(44, 28, 14, .45)';
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.moveTo(x - 0.8, y + h + 0.6);
+  ctx.lineTo(x + w + 0.8, y - w / 2 + h + 0.6);
+  ctx.stroke();
 }
 
 function doorRight(ctx, cx, cy, hw, ox, oy, w, h, lit) {
@@ -765,10 +783,30 @@ function doorRight(ctx, cx, cy, hw, ox, oy, w, h, lit) {
   ctx.lineTo(x + w, y - w / 2 - h);
   ctx.lineTo(x, y - h);
   ctx.closePath();
-  ctx.fillStyle = lit ? 'rgba(255, 190, 104, .92)' : '#4c6f68';
+  // باب خشب دافي، مش أزرق بلاستيك
+  ctx.fillStyle = lit ? 'rgba(255, 196, 112, .94)' : '#7b4f2d';
   ctx.fill();
-  ctx.strokeStyle = 'rgba(18, 32, 28, .7)';
+  ctx.strokeStyle = 'rgba(34, 20, 10, .72)';
   ctx.lineWidth = 1.2;
+  ctx.stroke();
+  // عتب فوق الباب ودرجة تحته، والباب نفسه مقسوم نصين
+  ctx.strokeStyle = 'rgba(30, 22, 14, .5)';
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.moveTo(x - 1.2, y - h - 0.4);
+  ctx.lineTo(x + w + 1.2, y - w / 2 - h - 0.4);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(30, 16, 8, .4)';
+  ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  ctx.moveTo(x + w * 0.5, y - h * 0.5);
+  ctx.lineTo(x + w * 0.5 + w, y - w / 2 - h * 0.5);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(70, 52, 32, .4)';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(x - 2, y + 1.2);
+  ctx.lineTo(x + w + 1, y - w / 2 + 1.2);
   ctx.stroke();
 }
 
@@ -1671,8 +1709,14 @@ export function skyMoon(w, h, preset) {
 export function drawSky(ctx, w, h, preset, t = 0) {
   const pal = PRESETS[preset];
   const g = ctx.createLinearGradient(0, 0, 0, h);
+  // سما بثلاث درجات: فوق بارد، والنص دافي، والأفق فاتح — زي الفجر
   g.addColorStop(0, pal.sky[0]);
-  g.addColorStop(1, pal.sky[1]);
+  if (pal.sky.length > 2) {
+    g.addColorStop(0.52, pal.sky[1]);
+    g.addColorStop(1, pal.sky[2]);
+  } else {
+    g.addColorStop(1, pal.sky[1]);
+  }
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, w, h);
 
@@ -1711,15 +1755,26 @@ export function drawSky(ctx, w, h, preset, t = 0) {
     return;
   }
 
+  // الفجر: شريط نور دافي على الأفق قبل الشمس
+  if (preset === 'dawn') {
+    const band = ctx.createLinearGradient(0, h * 0.42, 0, h * 0.92);
+    band.addColorStop(0, 'rgba(255, 214, 156, 0)');
+    band.addColorStop(0.5, 'rgba(255, 214, 156, .32)');
+    band.addColorStop(1, 'rgba(255, 232, 190, 0)');
+    ctx.fillStyle = band;
+    ctx.fillRect(0, h * 0.42, w, h * 0.5);
+  }
+
   // هالة الشمس في ناحية اتجاه النور
+  const warm = preset === 'dawn' ? '255, 226, 168' : '255, 236, 190';
   const rg = ctx.createRadialGradient(sx, sy, 0, sx, sy, Math.max(w, h) * 0.6);
-  rg.addColorStop(0, 'rgba(255, 236, 190, .5)');
-  rg.addColorStop(1, 'rgba(255, 236, 190, 0)');
+  rg.addColorStop(0, `rgba(${warm}, .55)`);
+  rg.addColorStop(1, `rgba(${warm}, 0)`);
   ctx.fillStyle = rg;
   ctx.fillRect(0, 0, w, h);
-  ctx.fillStyle = 'rgba(255, 248, 220, .8)';
+  ctx.fillStyle = preset === 'dawn' ? 'rgba(255, 246, 214, .92)' : 'rgba(255, 248, 220, .8)';
   ctx.beginPath();
-  ctx.arc(sx, sy, Math.min(w, h) * 0.045, 0, Math.PI * 2);
+  ctx.arc(sx, sy, Math.min(w, h) * (preset === 'dawn' ? 0.055 : 0.045), 0, Math.PI * 2);
   ctx.fill();
 }
 
