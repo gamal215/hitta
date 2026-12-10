@@ -777,6 +777,9 @@ function render() {
   const dy = -b.minY;
   ctx.drawImage(statics.canvas, 0, 0, b.w, b.h);
 
+  // موجة النسيم على الزرع
+  art.drawCropRipple(ctx, state.greenTiles, state.t, state.gust || 0.5, dx, dy);
+
   // ظلال السحاب: بتدخل من حرف اللوحة للتاني، مقصوصة على شكل اللوحة
   if (state.cloudShadows && state.cloudShadows.length) {
     const rows = state.grid.length;

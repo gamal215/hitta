@@ -1921,6 +1921,34 @@ export function drawMoonGlint(ctx, x, y, k, t, seed) {
 }
 
 // ظل سحابة ماشي على الأرض: بيروح وبييجي وبيعمل حركة على مستوى اللوحة كلها
+// موجة نور بتجري على الزرع مع النسيم: الصفوف بتحس إنها بتتمايل
+export function drawCropRipple(ctx, tiles, t, gust, dx, dy) {
+  if (!tiles || !tiles.length) return;
+  const speed = 1.5 + gust * 1.4;
+  for (const tile of tiles) {
+    const { cx, cy } = tileCenter(tile.x, tile.y);
+    const x = cx + dx;
+    const y = cy + dy;
+    // الموجة بتمشي على طول الصفوف، مش دايرة
+    const seed = tile.seed ?? (tile.x * 0.7 + tile.y * 1.3);
+    const w = Math.sin((x * 0.012 + y * 0.02) - t * speed + seed * 0.6);
+    const k = Math.max(0, w);
+    if (k < 0.15) continue;
+    const a = k * k * (0.05 + 0.07 * gust);
+    ctx.save();
+    ctx.translate(x, y - 2);
+    ctx.scale(1, 0.34);
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 26);
+    g.addColorStop(0, `rgba(246, 255, 214, ${a})`);
+    g.addColorStop(1, 'rgba(246, 255, 214, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, 26, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
 export function drawCloudShade(ctx, x, y, rx, ry, alpha) {
   if (alpha <= 0.004) return;
   ctx.save();
