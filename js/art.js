@@ -219,6 +219,28 @@ export function tileCenter(x, y) {
 
 /* ---------------------------------------------------------------- بلاطات --- */
 
+// شكل قشرة الحمم: شبكة عالمية مش مربوطة بالبلاطة، فبتكمّل عبر البلاطات.
+const crustCache = new Map();
+function crustShape(gx, gy, step) {
+  const key = gx * 100003 + gy;
+  const hit = crustCache.get(key);
+  if (hit) return hit;
+  const r = seeded(((gx * 374761393 + gy * 668265263) | 0) >>> 0);
+  const ox = (gx + 0.1 + r() * 0.8) * step;
+  const oy = (gy + 0.1 + r() * 0.8) * step * 0.62;
+  const rad = step * (0.5 + r() * 0.38);
+  const pts = [];
+  const k = 7;
+  for (let j = 0; j < k; j++) {
+    const a = (j / k) * Math.PI * 2 + r() * 0.5;
+    const rr = rad * (0.68 + r() * 0.46);
+    pts.push([ox + Math.cos(a) * rr, oy + Math.sin(a) * rr * 0.55]);
+  }
+  const shape = { pts, tone: r(), skip: r() < 0.07 };
+  crustCache.set(key, shape);
+  return shape;
+}
+
 function drawWater(ctx, cx, cy, pal, landNext, edge, fluid) {
   const fl = fluid || FLUIDS.river;
   const w0 = fl.top ? fl.top[0] : pal.water[0];
@@ -240,28 +262,70 @@ function drawWater(ctx, cx, cy, pal, landNext, edge, fluid) {
   }
 
   const flip = ((cx * 7 + cy * 13) | 0) % 2 === 0;
-  const tone = Math.sin(cx * 0.08) * 4 + Math.cos(cy * 0.11) * 3;
+  const tone = (Math.sin(cx * 0.08) * 4 + Math.cos(cy * 0.11) * 3) * (fl.glow > 0 ? 0.22 : 1);
   const g = ctx.createLinearGradient(
     flip ? cx - TW / 2 : cx + TW / 2, top - TH / 2,
     flip ? cx + TW / 2 : cx - TW / 2, top + TH / 2,
   );
-  g.addColorStop(0, shade(flip ? w0 : w1, tone));
-  g.addColorStop(1, shade(flip ? w1 : w0, tone));
-  poly(ctx, diamond(cx, top), g);
-
-  // سايل سخن: وهج جوه البلاطة نفسها (نفس الرسم، حرارة زيادة)
   if (fl.glow > 0) {
-    const rg = ctx.createRadialGradient(cx, top, 2, cx, top, TW * 0.5);
-    rg.addColorStop(0, `rgba(255, 226, 140, ${0.5 * fl.glow})`);
-    rg.addColorStop(0.55, `rgba(255, 150, 60, ${0.28 * fl.glow})`);
-    rg.addColorStop(1, 'rgba(255, 120, 40, 0)');
-    poly(ctx, diamond(cx, top), rg);
+    poly(ctx, diamond(cx, top), shade('#8c2a0a', tone * 0.6));
+  } else {
+    g.addColorStop(0, shade(flip ? w0 : w1, tone));
+    g.addColorStop(1, shade(flip ? w1 : w0, tone));
+    poly(ctx, diamond(cx, top), g);
   }
 
-  ctx.strokeStyle = fl.glow > 0 ? 'rgba(255, 170, 90, .18)' : 'rgba(22, 60, 76, .05)';
-  ctx.lineWidth = 2;
-  poly(ctx, diamond(cx, top));
-  ctx.stroke();
+  // الحمم: قشرة داكنة، وشقوق مولّعة ماشية على محاور البلاطة.
+  // الشقوق بتبدأ وتخلص عند منتصف حرف البلاطة، فبتوصل بشقوق البلاطة
+  // اللي جنبها وتعمل شبكة واحدة على سطح المية.
+  if (fl.glow > 0) {
+    ctx.save();
+    poly(ctx, diamond(cx, top));
+    ctx.clip();
+    const rk = seeded((((cx * 733 + cy * 311) | 0) >>> 0) ^ 0x2f9c1d);
+    const V = [[cx, top - TH / 2], [cx + TW / 2, top], [cx, top + TH / 2], [cx - TW / 2, top]];
+    const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    const crack = (a, b) => {
+      const m = mid(a, b);
+      const q1 = [(a[0] + m[0]) / 2 + (rk() - 0.5) * TW * 0.13, (a[1] + m[1]) / 2 + (rk() - 0.5) * TH * 0.13];
+      const q2 = [(m[0] + b[0]) / 2 + (rk() - 0.5) * TW * 0.13, (m[1] + b[1]) / 2 + (rk() - 0.5) * TH * 0.13];
+      ctx.beginPath();
+      ctx.moveTo(a[0], a[1]);
+      ctx.quadraticCurveTo(q1[0], q1[1], m[0], m[1]);
+      ctx.quadraticCurveTo(q2[0], q2[1], b[0], b[1]);
+      ctx.strokeStyle = 'rgba(255, 138, 44, .26)';
+      ctx.lineWidth = 7;
+      ctx.stroke();
+      ctx.strokeStyle = `rgba(255, 216, 132, ${0.72 + rk() * 0.22})`;
+      ctx.lineWidth = 1.4 + rk() * 0.9;
+      ctx.stroke();
+    };
+    if (rk() > 0.16) crack(mid(V[0], V[1]), mid(V[2], V[3]));
+    if (rk() > 0.34) crack(mid(V[1], V[2]), mid(V[3], V[0]));
+    // بركة مولّعة سايبة بين الشقوق
+    if (rk() > 0.88) {
+      const px = cx + (rk() - 0.5) * TW * 0.5;
+      const py = top + (rk() - 0.5) * TH * 0.5;
+      const pg = ctx.createRadialGradient(px, py, 1, px, py, TW * 0.3);
+      pg.addColorStop(0, 'rgba(255, 238, 170, .95)');
+      pg.addColorStop(0.45, 'rgba(255, 156, 52, .7)');
+      pg.addColorStop(1, 'rgba(255, 120, 30, 0)');
+      ctx.beginPath();
+      ctx.ellipse(px, py, TW * 0.3, TW * 0.17, 0, 0, Math.PI * 2);
+      ctx.fillStyle = pg;
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  if (fl.glow > 0) {
+    // الحمم سطح واحد مش بلاطات: من غير خط حدود
+  } else {
+    ctx.strokeStyle = 'rgba(22, 60, 76, .05)';
+    ctx.lineWidth = 2;
+    poly(ctx, diamond(cx, top));
+    ctx.stroke();
+  }
 
   if (fl.foam && (landNext.up || landNext.left || landNext.right)) {
     ctx.strokeStyle = fl.foamColor;
