@@ -312,6 +312,13 @@ function updateLife(dt) {
     }
   }
 
+  // مراوح الطواحين بتاخد سرعتها من نفس النسيم
+  if (statics && statics.movers && statics.movers.sails) {
+    for (const sail of statics.movers.sails) {
+      sail.angle = (sail.angle || 0) + dt * (0.3 + state.gust * 1.0);
+    }
+  }
+
   // فراخ بتلقط في حوش البيوت
   for (const hen of state.chickens || []) {
     hen.phase += dt * 6;
@@ -625,23 +632,42 @@ if (seedParam) {
 
 function update(dt) {
   state.t += dt;
+  // نسيم بطيء: بيتغيّر على مدى ثواني، والنخل والطواحين والمية بيقرأوا منه
+  state.gust = 0.5 + 0.5 * Math.sin(state.t * 0.21) * Math.sin(state.t * 0.073 + 1.2);
   updateFog(dt);
   updateLife(dt);
   sound.tickSound(dt);
 
   for (const walker of state.walkers) {
+    if (walker.v === undefined) walker.v = 0;
+    if (walker.rest === undefined) walker.rest = 0;
     const dx = walker.tx - walker.fx;
     const dy = walker.ty - walker.fy;
     const dist = Math.hypot(dx, dy);
+    // وقفة قصيرة عند التقاطع، بيتلفّ فيها حوالين نفسه
+    if (walker.rest > 0) {
+      walker.rest -= dt;
+      walker.phase += dt * 1.7;
+      walker.v = 0;
+      walker.gait = 0;
+      continue;
+    }
     if (dist < 0.03) {
       walker.fx = walker.tx;
       walker.fy = walker.ty;
+      walker.v = 0;
       if (!nextRoad(walker)) break;
+      if (Math.random() < 0.34) walker.rest = 0.45 + Math.random() * 1.5;
     } else {
-      const step = Math.min(dist, walker.speed * dt);
+      // بيبدأ من سكون ويهدى قبل ما يوصل، مش بيقف فجأة
+      const want = Math.min(walker.speed, walker.speed * (dist / 0.5) + 0.1);
+      walker.v += (want - walker.v) * Math.min(1, dt * 5.5);
+      const step = Math.min(dist, walker.v * dt);
       walker.fx += (dx / dist) * step;
       walker.fy += (dy / dist) * step;
-      walker.phase += dt * 9;
+      // خطوة الرجل مربوطة بالسرعة الفعلية، فالرجل ما بتزحلقش على الأرض
+      walker.gait = walker.v / walker.speed;
+      walker.phase += dt * 9 * (0.35 + 0.65 * walker.gait);
     }
   }
 
@@ -686,7 +712,7 @@ function render() {
   // خوص النخل بيتمايل
   const palNow = art.PRESETS[state.preset];
   for (const palm of statics.movers.palms) {
-    art.drawPalmCrown(ctx, palm, palNow, state.t);
+    art.drawPalmCrown(ctx, palm, palNow, state.t, state.gust || 0.5);
   }
 
   // لمعة المية: طبقتين بتتحركوا في اتجاهين — نفس النظام لكل السوائل،
@@ -757,7 +783,7 @@ function render() {
   }
 
   for (const sail of statics.movers.sails) {
-    art.drawSail(ctx, sail.x, sail.y, state.t * 0.6 + sail.x, sail.r);
+    art.drawSail(ctx, sail.x, sail.y, (sail.angle || 0) + sail.x * 0.35, sail.r);
   }
 
   const pal = art.PRESETS[state.preset];
@@ -794,7 +820,7 @@ function render() {
     const ahead = art.tileCenter(walker.fx + (walker.tx - walker.fx) * 0.4, walker.fy + (walker.ty - walker.fy) * 0.4);
     const dir = ahead.cx >= cx - 0.2 ? 1 : -1;
     if (walker.cart) art.drawDonkeyCart(ctx, cx + dx, cy + 1 + dy, walker.phase, dir, walker.coat);
-    else art.drawWalker(ctx, cx + dx, cy - 2 + dy, walker.phase, walker.coat, dir);
+    else art.drawWalker(ctx, cx + dx, cy - 2 + dy, walker.phase, walker.coat, dir, walker.gait ?? 1);
   }
 
   for (const hen of state.chickens || []) {

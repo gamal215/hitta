@@ -1155,8 +1155,9 @@ function drawPalm(ctx, cx, cy, pal, rand, scale = 1) {
 }
 
 // خوص النخل بيتمايل مع الهوا (بيترسم كل فريم)
-export function drawPalmCrown(ctx, palm, pal, t) {
-  const sway = Math.sin(t * 1.15 + palm.seed) * 2.4 + Math.sin(t * 2.7 + palm.seed * 1.6) * 0.9;
+export function drawPalmCrown(ctx, palm, pal, t, gust = 0.5) {
+  const amp = 0.55 + gust * 1.05;
+  const sway = (Math.sin(t * 1.15 + palm.seed) * 2.4 + Math.sin(t * 2.7 + palm.seed * 1.6) * 0.9) * amp;
   const tipX = palm.x;
   const tipY = palm.y;
   for (const f of palm.fronds) {
@@ -1812,9 +1813,10 @@ export function drawWind(ctx, x, y, len, alpha) {
   ctx.stroke();
 }
 
-export function drawWalker(ctx, x, y, phase, coat, dir = 1) {
-  const swing = Math.sin(phase);
-  const lift = Math.abs(Math.sin(phase)) * 1.2;
+export function drawWalker(ctx, x, y, phase, coat, dir = 1, gait = 1) {
+  const g = 0.45 + Math.min(1, gait) * 0.55;
+  const swing = Math.sin(phase) * g;
+  const lift = Math.abs(Math.sin(phase)) * 1.2 * g;
   ctx.save();
   ctx.translate(x, y - lift);
   ctx.scale(dir, 1);
