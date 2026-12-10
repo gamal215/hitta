@@ -69,6 +69,60 @@ function rebuild() {
       }
     }
   }
+  // فزاعة في غيط، وكوم قش جنبه — حاجات بتخلّي الأرض فيها شغل ناس
+  state.props = { scarecrow: null, haystacks: [] };
+  {
+    const fields = [];
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const cell = out.cells[y][x];
+        if (cell.base === 'f') fields.push({ x, y });
+      }
+    }
+    if (fields.length > 3) {
+      // بنختار بلاطة جوّه الغيط مش على طرفه: أكتر جيران زرع، وبعيدة عن
+      // النخل والميّة والبيوت عشان الفزاعة تبان وما تتغطاش
+      const at = (x, y) => (out.cells[y] && out.cells[y][x]) || null;
+      const near = (x, y, bases) => {
+        for (let dy2 = -1; dy2 <= 1; dy2++) {
+          for (let dx2 = -1; dx2 <= 1; dx2++) {
+            const c = at(x + dx2, y + dy2);
+            if (c && bases.includes(c.base)) return true;
+            if (c && c.kind && (c.kind === 'palms' || c.kind === 'grove')) return true;
+          }
+        }
+        return false;
+      };
+      const scored = fields.map((f) => {
+        let n = 0;
+        for (let dy2 = -1; dy2 <= 1; dy2++) {
+          for (let dx2 = -1; dx2 <= 1; dx2++) {
+            if (!dx2 && !dy2) continue;
+            const c = at(f.x + dx2, f.y + dy2);
+            if (c && c.base === 'f') n++;
+          }
+        }
+        const open = near(f.x, f.y, ['w', 'h', 'p']) ? 0 : 1;
+        return { f, score: n + open * 6 };
+      });
+      scored.sort((a, b) => b.score - a.score);
+      const pick = scored[0].f;
+      state.props.scarecrow = pick;
+      const rest = scored
+        .slice(1)
+        .filter((s) => s.score >= 9)
+        .filter((s) => !near(s.f.x, s.f.y, ['w', 'h']))
+        .map((s) => s.f)
+        .filter((f) => Math.abs(f.x - pick.x) + Math.abs(f.y - pick.y) >= 2);
+      const hs = [];
+      for (const f of rest) {
+        if (hs.every((o) => Math.abs(o.x - f.x) + Math.abs(o.y - f.y) >= 4)) hs.push(f);
+        if (hs.length === 2) break;
+      }
+      state.props.haystacks = hs;
+    }
+  }
+
   // فراشات نور فوق الزرع، بتظهر في الليل بس
   // ظلال سحاب ماشية على الأرض
   state.cloudShadows = Array.from({ length: 3 }, (_, i) => ({
@@ -849,6 +903,24 @@ function render() {
   const palNow = art.PRESETS[state.preset];
   for (const palm of statics.movers.palms) {
     art.drawPalmCrown(ctx, palm, palNow, state.t, state.gust || 0.5);
+  }
+
+  // فزاعة وكوم القش
+  if (state.props) {
+    // الفزاعة والكوم مرسومين بألوان النهار، فبنطفي لونهم مع وقت اليوم
+    // عشان ما يبانوش فسفوريين بالليل
+    const propLight = state.preset === 'night' ? 0.52 : state.preset === 'dusk' ? 0.86 : 1;
+    ctx.save();
+    if (propLight < 1) ctx.filter = `brightness(${propLight}) saturate(${propLight > 0.7 ? 0.92 : 0.8})`;
+    if (state.props.scarecrow) {
+      const c = art.tileCenter(state.props.scarecrow.x, state.props.scarecrow.y);
+      art.drawScarecrow(ctx, c.cx + dx, c.cy + dy + 4, state.t, state.gust || 0.5, 1.18);
+    }
+    for (const hs of state.props.haystacks || []) {
+      const c = art.tileCenter(hs.x, hs.y);
+      art.drawHaystack(ctx, c.cx + dx, c.cy + dy + 5, 1.12);
+    }
+    ctx.restore();
   }
 
   // لمعة المية: طبقتين بتتحركوا في اتجاهين — نفس النظام لكل السوائل،

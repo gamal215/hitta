@@ -2004,6 +2004,172 @@ export function drawCropRipple(ctx, tiles, t, gust, dx, dy) {
   }
 }
 
+// فزاعة في نص الغيط: قماش متهدّل، قش طالع من الأكمام، وقبعة قش
+export function drawScarecrow(ctx, x, y, t = 0, gust = 0.5, scale = 1) {
+  // الفزاعة بتتمايل من الأرض كلها، مش قطع مبعترة
+  const sway = Math.sin(t * 1.1 + x * 0.05) * (0.004 + gust * 0.012);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  // ظل على الأرض
+  ctx.fillStyle = 'rgba(60, 40, 22, .17)';
+  ctx.beginPath();
+  ctx.ellipse(1.5, 1, 7.5, 2.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.rotate(sway);
+  const wood = '#6d4b2d';
+  // الخشبة اللي شايلة الفزاعة
+  ctx.strokeStyle = wood;
+  ctx.lineWidth = 2;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(0, -30);
+  ctx.stroke();
+  // الإيدين: عارضة خشب طالعة من نص الفزاعة
+  ctx.lineWidth = 1.7;
+  ctx.beginPath();
+  ctx.moveTo(-10.5, -19.6);
+  ctx.lineTo(10.5, -20.4);
+  ctx.stroke();
+  // القميص متهدّل بحرف مش مستقيم
+  ctx.fillStyle = '#d8b078';
+  ctx.beginPath();
+  ctx.moveTo(-5.6, -22.4);
+  ctx.quadraticCurveTo(0, -23.4, 5.6, -22.8);
+  ctx.lineTo(4.2, -15.6);
+  ctx.lineTo(4.8, -11.4);
+  ctx.lineTo(2.2, -13.2);
+  ctx.lineTo(0.2, -10.4);
+  ctx.lineTo(-1.8, -13.4);
+  ctx.lineTo(-4.4, -11.8);
+  ctx.lineTo(-4.0, -16.2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(96, 62, 32, .5)';
+  ctx.lineWidth = 0.7;
+  ctx.stroke();
+  // طيات القماش
+  ctx.strokeStyle = 'rgba(120, 82, 42, .3)';
+  ctx.lineWidth = 0.6;
+  for (const fx of [-2.4, 1.2]) {
+    ctx.beginPath();
+    ctx.moveTo(fx, -21.6);
+    ctx.lineTo(fx * 0.7, -12.4);
+    ctx.stroke();
+  }
+  // حبل رقبة
+  ctx.strokeStyle = '#9c7241';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(-3.2, -23.2);
+  ctx.lineTo(3.2, -23.6);
+  ctx.stroke();
+  // القش طالع من الأكمام
+  ctx.strokeStyle = '#cfa860';
+  ctx.lineWidth = 0.9;
+  for (const sx of [-10.5, 10.5]) {
+    for (let i = 0; i < 4; i++) {
+      const out = sx < 0 ? -1 : 1;
+      ctx.beginPath();
+      ctx.moveTo(sx, -20 + (i - 1.5) * 0.9);
+      ctx.lineTo(sx + out * (2.6 + i * 0.5), -19.4 + i * 1.3);
+      ctx.stroke();
+    }
+  }
+  // الراس: خيشة
+  ctx.fillStyle = '#e0c295';
+  ctx.beginPath();
+  ctx.ellipse(0, -25.4, 3.5, 3.2, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(110, 76, 40, .5)';
+  ctx.lineWidth = 0.6;
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(90, 60, 30, .55)';
+  ctx.beginPath();
+  ctx.moveTo(-1.6, -26.6);
+  ctx.lineTo(-0.6, -26.6);
+  ctx.moveTo(0.6, -26.6);
+  ctx.lineTo(1.6, -26.6);
+  ctx.stroke();
+  // قبعة قش
+  ctx.fillStyle = '#e3c47f';
+  ctx.beginPath();
+  ctx.ellipse(0, -28.4, 7.6, 2.2, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#d2ab63';
+  ctx.beginPath();
+  ctx.ellipse(0, -30.2, 3.7, 2.2, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(120, 82, 40, .5)';
+  ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  ctx.ellipse(0, -28.4, 7.6, 2.2, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
+export function drawHaystack(ctx, x, y, scale = 1) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  // ظل
+  ctx.fillStyle = 'rgba(60, 40, 22, .2)';
+  ctx.beginPath();
+  ctx.ellipse(1.5, 1.2, 9, 2.8, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // كومة قش: قبة عريضة بلون دهبي واضح عن التراب
+  const g = ctx.createLinearGradient(0, -13, 0, 1);
+  g.addColorStop(0, '#f0d18d');
+  g.addColorStop(0.55, '#dcb266');
+  g.addColorStop(1, '#b98c42');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(-8.5, 0.5);
+  ctx.quadraticCurveTo(-8.2, -8.5, -3.2, -11.4);
+  ctx.quadraticCurveTo(0, -13.4, 3.2, -11.4);
+  ctx.quadraticCurveTo(8.2, -8.5, 8.5, 0.5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(112, 74, 32, .5)';
+  ctx.lineWidth = 0.8;
+  ctx.stroke();
+  // حبل مربوط حوالين الكومة
+  ctx.strokeStyle = 'rgba(120, 84, 40, .38)';
+  ctx.lineWidth = 0.9;
+  ctx.beginPath();
+  ctx.moveTo(-7.4, -4.6);
+  ctx.quadraticCurveTo(0, -2.6, 7.4, -4.6);
+  ctx.stroke();
+  // خطوط القش
+  ctx.strokeStyle = 'rgba(138, 96, 42, .34)';
+  ctx.lineWidth = 0.7;
+  for (let i = -3; i <= 3; i++) {
+    ctx.beginPath();
+    ctx.moveTo(i * 2.3, -1);
+    ctx.lineTo(i * 1.9, -9.6 + Math.abs(i) * 1.7);
+    ctx.stroke();
+  }
+  // شوش قش طالعة من فوق ومن الجناب
+  ctx.strokeStyle = '#e8c884';
+  ctx.lineWidth = 0.9;
+  for (let i = -3; i <= 3; i++) {
+    ctx.beginPath();
+    ctx.moveTo(i * 1.5, -11.2 + Math.abs(i) * 0.5);
+    ctx.lineTo(i * 2.1, -13.4 + Math.abs(i) * 0.7);
+    ctx.stroke();
+  }
+  for (const sx of [-8.2, 8.2]) {
+    for (let i = 0; i < 3; i++) {
+      ctx.beginPath();
+      ctx.moveTo(sx, -5.5 + i * 1.8);
+      ctx.lineTo(sx + (sx < 0 ? -2.4 : 2.4), -5 + i * 2.1);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
 export function drawCloudShade(ctx, x, y, rx, ry, alpha) {
   if (alpha <= 0.004) return;
   ctx.save();
