@@ -236,7 +236,7 @@ export function fluidDensity(key) {
   return Math.max(0, Math.min(1, (base.amp - 0.4) / 1.5));
 }
 
-export function mixFluid(key, hue, density) {
+export function mixFluid(key, hue, density, pal) {
   const base = FLUIDS[key] || FLUIDS.river;
   const fl = { ...base };
   const d = density == null ? null : Math.max(0, Math.min(1, density));
@@ -250,11 +250,17 @@ export function mixFluid(key, hue, density) {
     fl.foam = base.foam && d > 0.1;
   }
   if (hue != null && Number.isFinite(hue)) {
-    const [h0, s, l] = hexToHsl((base.top || RIVER_TOP)[0]);
-    const sat = s < 0.08 ? 0.34 : s;
-    fl.top = [hslCss(hue, sat, l), hslCss(hue, Math.min(1, sat * 1.04), Math.max(0.12, l - 0.14))];
-    fl.deep = hslCss(hue, Math.min(1, sat * 0.92), Math.max(0.1, l - 0.28));
-    void h0;
+    // اللون بيتلفّ حوالين لون الوقت نفسه (pal.water) مش حوالين لون ثابت:
+    // كده مية الليل تفضل غامقة ومية النهار تفضل فاتحة، مهما لفّيت السلايدر.
+    const ref = pal && pal.water ? pal.water[0] : (base.top || RIVER_TOP)[0];
+    const [, s0, l0] = hexToHsl(ref);
+    const sat = Math.max(0.56, s0 * 1.2);
+    // سطح المية أغمق شوية من لون الوقت، عشان ألوان زي العسلي ما تبانش رمل
+    const l = Math.min(l0, 0.62);
+    fl.top = [hslCss(hue, sat, l), hslCss(hue, Math.min(1, sat * 1.08), Math.max(0.06, l - 0.12))];
+    const deepRef = pal && pal.waterDeep ? pal.waterDeep : (base.deep || '#3b7184');
+    const [, sD, lD] = hexToHsl(deepRef);
+    fl.deep = hslCss(hue, Math.max(0.38, sD), Math.max(0.05, Math.min(lD, l - 0.2)));
   }
   return fl;
 }

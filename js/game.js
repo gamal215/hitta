@@ -53,7 +53,7 @@ function setGrid(grid) {
 
 /* السايل الحالي: السايل الأصلي + اللي المستخدم حرّكه في السلايدرين */
 function curFluid() {
-  return art.mixFluid(state.fluid, state.hue, state.density);
+  return art.mixFluid(state.fluid, state.hue, state.density, art.PRESETS[state.preset]);
 }
 
 function rebuild() {

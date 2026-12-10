@@ -437,7 +437,7 @@ body[data-preset="night"] .brush .label { opacity: .85; }
 }
 
 /* التلميح لازم يطلع فوق لوحة المية وهي مفتوحة */
-body.water-open .hint { bottom: calc(146px + env(safe-area-inset-bottom)); }
+body.water-open .hint { bottom: calc(170px + env(safe-area-inset-bottom)); }
 @media (max-width: 560px) {
   body.water-open .hint { bottom: calc(160px + env(safe-area-inset-bottom)); }
 }
