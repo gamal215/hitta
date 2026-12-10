@@ -461,7 +461,7 @@ function drawWater(ctx, cx, cy, pal, landNext, edge, fluid) {
   }
 }
 
-function drawLand(ctx, cx, cy, kind, pal, rand, exposed) {
+function drawLand(ctx, cx, cy, kind, pal, rand, exposed, wetState = 'dry') {
   const colors = {
     s: pal.sand,
     t: pal.soil,
@@ -537,7 +537,13 @@ function drawLand(ctx, cx, cy, kind, pal, rand, exposed) {
     const bxk = Math.floor(cx / (TW * 2.4));
     const byk = Math.floor(cy / (TH * 2.4));
     const ck = Math.abs(Math.sin(bxk * 1.7 + byk * 2.9 + 0.6));
-    const crop = ck < 0.3 ? 'ripe' : ck < 0.42 ? 'cut' : 'green';
+    // المية اللي جنب الأرض بتسقيها: الأرض اللي على حدّ المية محصولها مستوي
+    // (قمح)، والأرض البعيدة تفضل أخضر أو محصودة. والسايل الحمم بيحرقها.
+    const crop = wetState === 'burnt'
+      ? 'cut'
+      : wetState === 'wet'
+        ? (ck < 0.16 ? 'cut' : 'ripe')
+        : (ck < 0.3 ? 'ripe' : ck < 0.42 ? 'cut' : 'green');
     const dark = hexToHsl(pal.field[1])[2] < 0.3;
     const rowA = crop === 'ripe' ? (dark ? '#6b5730' : '#dcbb6a') : crop === 'cut' ? (dark ? '#6d6144' : '#e2d2a6') : colors[0];
     const rowB = crop === 'ripe' ? (dark ? '#4f3f20' : '#b8933f') : crop === 'cut' ? (dark ? '#54492f' : '#c2ae7d') : colors[1];
@@ -1797,6 +1803,15 @@ export function buildStatic(width, height, cells, preset, fluid) {
     const cell = row[x];
     return Boolean(cell) && cell.base === 'w';
   };
+  // بلاطة الأرض مبلولة لو جنبها مية على مسافة بلاطة
+  const nearWater = (x, y, r = 1) => {
+    for (let dy = -r; dy <= r; dy++) {
+      for (let dx = -r; dx <= r; dx++) {
+        if (water(x + dx, y + dy)) return true;
+      }
+    }
+    return false;
+  };
 
   // ظل الأرضية
   const c = tileCenter(width / 2 - 0.5, height / 2 - 0.5);
@@ -1840,7 +1855,7 @@ export function buildStatic(width, height, cells, preset, fluid) {
       drawLand(ctx, cx, cy, cell.base, pal, rand, {
         frontLeft: !solid(x, y + 1) || water(x, y + 1),
         frontRight: !solid(x + 1, y) || water(x + 1, y),
-      });
+      }, nearWater(x, y, 2) ? (fl.embers ? 'burnt' : 'wet') : 'dry');
 
       if (cell.base === 'h') {
         shadow(ctx, cx, cy + 4, 17, 0.18);
