@@ -262,16 +262,13 @@ function drawWater(ctx, cx, cy, pal, landNext, edge, fluid) {
   }
 
   const flip = ((cx * 7 + cy * 13) | 0) % 2 === 0;
-  const tone = (Math.sin(cx * 0.08) * 4 + Math.cos(cy * 0.11) * 3) * (fl.glow > 0 ? 0.22 : 1);
-  const g = ctx.createLinearGradient(
-    flip ? cx - TW / 2 : cx + TW / 2, top - TH / 2,
-    flip ? cx + TW / 2 : cx - TW / 2, top + TH / 2,
-  );
+  const tone = (Math.sin(cx * 0.009) * 4 + Math.cos(cy * 0.012) * 3) * (fl.glow > 0 ? 0.22 : 1);
+  const g = ctx.createLinearGradient(cx - TW / 2, top - TH / 2, cx + TW / 2, top + TH / 2);
   if (fl.glow > 0) {
     poly(ctx, diamond(cx, top), shade('#8c2a0a', tone * 0.6));
   } else {
-    g.addColorStop(0, shade(flip ? w0 : w1, tone));
-    g.addColorStop(1, shade(flip ? w1 : w0, tone));
+    g.addColorStop(0, shade(w0, tone));
+    g.addColorStop(1, shade(w1, tone));
     poly(ctx, diamond(cx, top), g);
   }
 
@@ -549,10 +546,25 @@ function walls(ctx, cx, cy, hw, height, pal, colors) {
   gr.addColorStop(1, shade(wallB, -46));
   poly(ctx, [[cx, top + hh], [cx + hw, top], [cx + hw, cy], [cx, cy + hh]], gr);
 
-  // لمسات فرشاة: الحيطة اللي في النور فيها خطوط فاتحة، والتانية أغمق
-  const rr = seeded(Math.round((cx + 500) * 37 + (cy + 500) * 91));
+  // خط حبر على حواف الحيطة، وحرف رأسي واضح في النص — ده اللي بيخلّي
+  // البيت يبان مبني مش بقعة لون.
   const leftWall = [[cx - hw, top], [cx, top + hh], [cx, cy + hh], [cx - hw, cy]];
   const rightWall = [[cx, top + hh], [cx + hw, top], [cx + hw, cy], [cx, cy + hh]];
+  ctx.strokeStyle = 'rgba(58, 38, 20, .42)';
+  ctx.lineWidth = 1.25;
+  poly(ctx, leftWall);
+  ctx.stroke();
+  poly(ctx, rightWall);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(44, 28, 14, .5)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(cx, top + hh);
+  ctx.lineTo(cx, cy + hh);
+  ctx.stroke();
+
+  // لمسات فرشاة: الحيطة اللي في النور فيها خطوط فاتحة، والتانية أغمق
+  const rr = seeded(Math.round((cx + 500) * 37 + (cy + 500) * 91));
   ctx.save();
   poly(ctx, leftWall);
   ctx.clip();
@@ -590,9 +602,17 @@ function roofPlate(ctx, cx, cy, hw, pal, rim = true) {
   g.addColorStop(1, shade(pal.roof, 6));
   poly(ctx, pts, g);
   if (rim) {
-    ctx.strokeStyle = shade(pal.wall[1], -2);
-    ctx.lineWidth = 2.4;
+    // حافة السطح: حبر غامق، ومعاه خط نور رفيع على الضلع اللي ناحية الشمس
+    ctx.strokeStyle = 'rgba(52, 34, 18, .5)';
+    ctx.lineWidth = 1.7;
     poly(ctx, pts);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255, 250, 232, .5)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(pts[3][0], pts[3][1]);
+    ctx.lineTo(pts[0][0], pts[0][1]);
+    ctx.lineTo(pts[1][0], pts[1][1]);
     ctx.stroke();
   }
 }
@@ -608,8 +628,8 @@ function windowLeft(ctx, cx, cy, hw, ox, oy, w, h, lit) {
   ctx.closePath();
   ctx.fillStyle = lit ? 'rgba(255, 202, 116, .95)' : 'rgba(58, 42, 28, .55)';
   ctx.fill();
-  ctx.strokeStyle = 'rgba(60, 42, 26, .3)';
-  ctx.lineWidth = 0.9;
+  ctx.strokeStyle = 'rgba(44, 28, 14, .62)';
+  ctx.lineWidth = 1.15;
   ctx.stroke();
 }
 
@@ -624,8 +644,8 @@ function doorRight(ctx, cx, cy, hw, ox, oy, w, h, lit) {
   ctx.closePath();
   ctx.fillStyle = lit ? 'rgba(255, 190, 104, .92)' : '#4c6f68';
   ctx.fill();
-  ctx.strokeStyle = 'rgba(24, 40, 36, .45)';
-  ctx.lineWidth = 1;
+  ctx.strokeStyle = 'rgba(18, 32, 28, .7)';
+  ctx.lineWidth = 1.2;
   ctx.stroke();
 }
 
@@ -733,8 +753,8 @@ function drawHouse(ctx, cx, cy, pal, rand, kind) {
     ctx.beginPath();
     ctx.ellipse(cx, domeY + 4, 15, 14, 0, Math.PI, 0);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(120, 100, 72, .3)';
-    ctx.lineWidth = 1.1;
+    ctx.strokeStyle = 'rgba(58, 40, 22, .48)';
+    ctx.lineWidth = 1.5;
     ctx.stroke();
     ctx.fillStyle = '#a08a66';
     ctx.beginPath();
@@ -948,10 +968,17 @@ function drawPalm(ctx, cx, cy, pal, rand, scale = 1) {
   ctx.moveTo(cx, cy);
   ctx.quadraticCurveTo(cx + lean * 0.4, cy - h * 0.55, cx + lean, cy - h);
   ctx.stroke();
+  // خط حبر رفيع على جنب الجذع
+  ctx.strokeStyle = 'rgba(38, 28, 16, .3)';
+  ctx.lineWidth = 1.2 * scale;
+  ctx.beginPath();
+  ctx.moveTo(cx + 1.6 * scale, cy - 2);
+  ctx.quadraticCurveTo(cx + lean * 0.4 + 1.6 * scale, cy - h * 0.55, cx + lean + 1.4 * scale, cy - h);
+  ctx.stroke();
 
   const fronds = [];
-  for (let i = 0; i < 8; i++) {
-    const a = -Math.PI * 1.0 + (i / 7) * Math.PI * 1.0;
+  for (let i = 0; i < 6; i++) {
+    const a = -Math.PI * 1.02 + (i / 5) * Math.PI * 1.04;
     fronds.push({ a, len: (15 + rand() * 6) * scale, odd: i % 2, bend: 2 + rand() * 3 });
   }
   const palm = {
@@ -979,13 +1006,30 @@ export function drawPalmCrown(ctx, palm, pal, t) {
     const droop = Math.abs(Math.cos(f.a)) * sway * 0.5;
     const ex = tipX + Math.cos(f.a) * f.len + sway * (0.45 + Math.abs(Math.cos(f.a)));
     const ey = tipY + Math.sin(f.a) * f.len * 0.58 + droop + Math.abs(sway) * 0.25;
-    ctx.strokeStyle = f.odd ? pal.frond[0] : pal.frond[1];
-    ctx.lineWidth = 3.4 * palm.scale;
+    const qx = (tipX + ex) / 2 + 2;
+    const qy = (tipY + ey) / 2 - 6 * palm.scale + droop * 0.5;
     ctx.lineCap = 'round';
+    // حبر تحت الخوصة، وبعدها اللون، عشان الخوصة تبان مرسومة بقلم
+    ctx.strokeStyle = 'rgba(30, 42, 24, .38)';
+    ctx.lineWidth = 5.2 * palm.scale;
     ctx.beginPath();
     ctx.moveTo(tipX, tipY);
-    ctx.quadraticCurveTo((tipX + ex) / 2 + 2, (tipY + ey) / 2 - 6 * palm.scale + droop * 0.5, ex, ey);
+    ctx.quadraticCurveTo(qx, qy, ex, ey);
     ctx.stroke();
+    ctx.strokeStyle = f.odd ? pal.frond[0] : pal.frond[1];
+    ctx.lineWidth = 3.2 * palm.scale;
+    ctx.beginPath();
+    ctx.moveTo(tipX, tipY);
+    ctx.quadraticCurveTo(qx, qy, ex, ey);
+    ctx.stroke();
+    if (f.odd === 0) {
+      ctx.strokeStyle = 'rgba(238, 255, 214, .3)';
+      ctx.lineWidth = 1.1 * palm.scale;
+      ctx.beginPath();
+      ctx.moveTo(tipX + 1, tipY - 1);
+      ctx.quadraticCurveTo(qx + 1, qy - 1, ex, ey);
+      ctx.stroke();
+    }
   }
   ctx.fillStyle = '#b4652f';
   for (const d of palm.dates) {
