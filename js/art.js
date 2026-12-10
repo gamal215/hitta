@@ -1102,6 +1102,67 @@ function drawHouse(ctx, cx, cy, pal, rand, kind) {
     ctx.stroke();
   }
 
+  // خشبة (بلكونة) خشب على وش الدور التاني في بعض البيوت — بتدي واجهة
+  // مصرية حقيقية بدل ما كل البيوت تطلع علب.
+  if (tall) {
+    const bs = seeded(Math.round((cx + 700) * 61 + (cy + 700) * 43));
+    if (bs() > 0.5) {
+      const night = !!pal.night;
+      const wood = night ? '#4a3423' : '#8a5c31';
+      const woodLit = night ? '#5c4229' : '#a8763f';
+      const woodTop = night ? '#6b4d2e' : '#c08c4a';
+      const bh = 9 + bs() * 3;
+      const u0 = 0.14;
+      const u1 = 0.86;
+      const P = (u, v) => [topCx + u * topHw, topY + topHw / 2 - (u * topHw) / 2 + v];
+      const [ax, ay] = P(u0, bh);
+      const [bx2, by2] = P(u1, bh);
+      const th = 2.6;
+      // ظل الخشبة على الحيطة تحتها
+      ctx.fillStyle = 'rgba(40, 24, 12, .18)';
+      const [s0x, s0y] = P(u0, bh + th);
+      const [s1x, s1y] = P(u1, bh + th);
+      poly(ctx, [[s0x, s0y], [s1x, s1y], [s1x, s1y + 5], [s0x, s0y + 5]]);
+      // بلاطة الخشب
+      ctx.fillStyle = woodTop;
+      poly(ctx, [[ax, ay], [bx2, by2], [bx2, by2 + th], [ax, ay + th]]);
+      // ضلع البلاطة اللي ناحية الشمس
+      ctx.fillStyle = woodLit;
+      poly(ctx, [[ax, ay], [bx2, by2], [bx2, by2 - 1.4], [ax, ay - 1.4]]);
+      // حيطة الخشبة: خشب مسدود تحت الدرابزين
+      ctx.fillStyle = wood;
+      poly(ctx, [[ax, ay], [bx2, by2], [bx2, by2 - 5], [ax, ay - 5]]);
+      // الدرابزين: قوائم خشب
+      ctx.strokeStyle = woodTop;
+      ctx.lineWidth = 1.1;
+      const posts = 5;
+      for (let i = 0; i <= posts; i++) {
+        const u = u0 + (u1 - u0) * (i / posts);
+        const [px2, py2] = P(u, bh);
+        ctx.beginPath();
+        ctx.moveTo(px2, py2 - 1);
+        ctx.lineTo(px2, py2 - 8.5);
+        ctx.stroke();
+      }
+      // عارضة فوق القوائم
+      ctx.strokeStyle = woodLit;
+      ctx.lineWidth = 1.5;
+      const [cx0, cy0] = P(u0, bh - 8.5);
+      const [cx1, cy1] = P(u1, bh - 8.5);
+      ctx.beginPath();
+      ctx.moveTo(cx0, cy0);
+      ctx.lineTo(cx1, cy1);
+      ctx.stroke();
+      // حبل غسيل صغير أو حصيرة معلقة تحت الدرابزين في بعضها
+      if (bs() > 0.6) {
+        const [mx, my] = P(u0 + (u1 - u0) * 0.32, bh - 3.2);
+        const [nx, ny] = P(u0 + (u1 - u0) * 0.68, bh - 3.2);
+        ctx.fillStyle = night ? 'rgba(150, 96, 62, .8)' : 'rgba(186, 108, 74, .9)';
+        poly(ctx, [[mx, my], [nx, ny], [nx, ny + 3.4], [mx, my + 3.4]]);
+      }
+    }
+  }
+
   // السطح
   roofPlate(ctx, topCx, topY, topHw - 1.2, pal);
 
@@ -1191,6 +1252,40 @@ function drawHouse(ctx, cx, cy, pal, rand, kind) {
   // الباب والشبابيك على الدور الأرضي
   doorRight(ctx, cx, cy, hw, 4, 1, 5, 10, lit);
   windowLeft(ctx, cx, cy, hw, 6, -6, 3.6, 4.6, lit);
+
+  // دواوير الباب والحيطة: بعض البيوت بتحيط بابها بلون (أزرق مائل للأخضر
+  // أو نيلي أو أبيض جير) — ده اللي بيكسر بحر البيج في القرية.
+  {
+    const ds = seeded(Math.round((cx + 900) * 47 + (cy + 900) * 83));
+    const pick = ds();
+    if (pick > 0.42) {
+      const accent = pal.night
+        ? (pick > 0.78 ? '#5d7f7c' : pick > 0.6 ? '#4a5a75' : '#8f8a7a')
+        : (pick > 0.78 ? '#4f8a86' : pick > 0.6 ? '#4a5f86' : '#efe6d2');
+      const dx0 = cx + 4;
+      const dy0 = cy + 1;
+      const dw = 5;
+      const dh = 10;
+      const P = (u, v) => [dx0 + u * dw, dy0 - (u * dw) / 2 - v];
+      const band = 1.15;
+      const q = [P(0, 0), P(1, 0), P(1, -dh), P(0, -dh)];
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = band * 2;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(q[0][0], q[0][1] + band);
+      ctx.lineTo(q[0][0], q[0][1] - dh - band);
+      ctx.lineTo(q[1][0], q[1][1] - dh - band);
+      ctx.lineTo(q[1][0], q[1][1] + band);
+      ctx.stroke();
+      // عتب ملوّن فوق الباب
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(q[0][0] - 0.6, q[0][1] - dh - band);
+      ctx.lineTo(q[1][0] + 0.6, q[1][1] - dh - band);
+      ctx.stroke();
+    }
+  }
 
   if (kind === 'shop') {
     // مظلة فوق الباب
