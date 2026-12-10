@@ -1075,14 +1075,32 @@ function render() {
 }
 
 let last = 0;
+const DEBUG = location.search.includes('debug');
+// أي خطأ في فريم بيتحسب وبيتسجّل، بس الحلقة بتكمل. لعبة ساكنة أسوأ من لعبة
+// فيها غلطة، والناس مش هتعرف تلاقي السبب.
+window.__frameErrors = 0;
+window.__err = window.__err || null;
+
+function debugTitle() {
+  document.title = `err=${window.__err || 'none'} ferr=${window.__frameErrors} t=${state.t.toFixed(2)} w0=${state.walkers[0] ? state.walkers[0].fx.toFixed(2)+','+state.walkers[0].fy.toFixed(2) : 'x'} palms=${statics ? statics.movers.palms.length : 0} anim=${state.animals.length} boats=${state.riverBoats.length} walkers=${state.walkers.length}`;
+}
+
 function frame(now) {
   const dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016);
   last = now;
-  update(dt);
-  view.driftX = Math.sin(state.t * 0.11) * 6 + Math.sin(state.t * 0.037) * 3;
-  view.driftY = Math.cos(state.t * 0.083) * 3.5;
-  render();
+  // بنطلب الفريم الجاي قبل أي شغل: كده أي استثناء مش هيوقف الحركة
   requestAnimationFrame(frame);
+  try {
+    update(dt);
+    view.driftX = Math.sin(state.t * 0.11) * 6 + Math.sin(state.t * 0.037) * 3;
+    view.driftY = Math.cos(state.t * 0.083) * 3.5;
+    render();
+  } catch (err) {
+    window.__frameErrors += 1;
+    window.__err = err && err.stack ? err.stack.split('\n').slice(0, 3).join(' | ') : String(err);
+    if (window.__frameErrors <= 3) console.error(err);
+  }
+  if (DEBUG) debugTitle();
 }
 
 /* ---------------------------------------------------------------- التخزين --- */
@@ -1387,16 +1405,18 @@ function boot() {
   if (query.has('hue') || query.has('dens')) rebuild();
   layout();
   const framesParam = Number(new URLSearchParams(location.search).get('frames') || 0);
-  try {
-    for (let i = 0; i < framesParam; i++) update(1 / 60);
-  } catch (err) {
-    window.__err = (err && err.stack ? err.stack.split('\n').slice(0, 3).join(' | ') : String(err));
-    console.error(err);
+  // كل فريم لوحده: فريم وحش ما يخفاش اللي بعده
+  for (let i = 0; i < framesParam; i++) {
+    try {
+      update(1 / 60);
+    } catch (err) {
+      window.__frameErrors += 1;
+      window.__err = (err && err.stack ? err.stack.split('\n').slice(0, 3).join(' | ') : String(err));
+      if (window.__frameErrors <= 3) console.error(err);
+    }
   }
   if (framesParam) render();
-  if (location.search.includes('debug')) {
-    document.title = `err=${window.__err || 'none'} t=${state.t.toFixed(2)} w0=${state.walkers[0] ? state.walkers[0].fx.toFixed(2)+','+state.walkers[0].fy.toFixed(2) : 'x'} palms=${statics.movers.palms.length} p0=${statics.movers.palms[0] ? Math.round(statics.movers.palms[0].x)+','+Math.round(statics.movers.palms[0].y) : 'none'} anim=${state.animals.length} cs=${(state.cloudShadows||[]).map(c=>Math.round(c.x*100)+','+Math.round(c.y*100)+','+c.alpha.toFixed(2)+','+Math.round(c.rx)).join('|')} boats=${state.riverBoats.length} walkers=${state.walkers.length} wind=${state.wind.length}`;
-  }
+  if (DEBUG) debugTitle();
   requestAnimationFrame(frame);
   setTimeout(() => document.body.classList.add('ready'), 60);
 }
