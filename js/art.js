@@ -1535,48 +1535,8 @@ export function buildStatic(width, height, cells, preset, fluid) {
     }
   }
 
-  // غسيل معلّق بين البيوت اللي جنب بعض
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const cell = cells[y][x];
-      if (!cell || cell.base !== 'h') continue;
-      const right = cells[y][x + 1];
-      const down = cells[y + 1] && cells[y + 1][x];
-      const neighbour = right && right.base === 'h' ? { dx: 1, dy: 0 } : (down && down.base === 'h' ? { dx: 0, dy: 1 } : null);
-      if (!neighbour) continue;
-      const rr = seeded(x * 9176 + y * 3517);
-      if (rr() > 0.5) continue;
-      const a = tileCenter(x, y);
-      const b2 = tileCenter(x + neighbour.dx, y + neighbour.dy);
-      const ax = a.cx + 4;
-      const ay = a.cy - 26 - rr() * 4;
-      const bx = b2.cx - 4;
-      const by = b2.cy - 26 - rr() * 4;
-      ctx.strokeStyle = 'rgba(96, 74, 52, .4)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(ax, ay);
-      ctx.quadraticCurveTo((ax + bx) / 2, (ay + by) / 2 + 3, bx, by);
-      ctx.stroke();
-      const cloths = ['#e9dfc9', '#b8785c', '#7d93a6', '#d3bd82'];
-      const count = 2 + Math.floor(rr() * 2);
-      for (let i = 1; i <= count; i++) {
-        const t = (i + rr() * 0.35) / (count + 0.6);
-        const px = ax + (bx - ax) * t;
-        const py = ay + (by - ay) * t + 2;
-        const wHalf = 1.5 + rr() * 1.2;
-        const drop = 4 + rr() * 3.4;
-        ctx.fillStyle = cloths[Math.floor(rr() * cloths.length)];
-        ctx.beginPath();
-        ctx.moveTo(px - wHalf, py);
-        ctx.quadraticCurveTo(px, py + 0.8, px + wHalf, py + rr() * 0.6);
-        ctx.lineTo(px + wHalf * 0.72, py + drop);
-        ctx.quadraticCurveTo(px, py + drop + 1.4, px - wHalf * 0.78, py + drop - 0.6);
-        ctx.closePath();
-        ctx.fill();
-      }
-    }
-  }
+  // (شيلنا حبل الغسيل بين البيوت: على مقاس البلاطة الصغير كان بيبان
+  // زراير زرقة معلّقة على الحيطة مش هدوم. الغسيل بقى على السطوح فوق.)
 
   // انعكاس النخل والبيوت في المية
   const waterList = [];
