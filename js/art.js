@@ -2109,6 +2109,93 @@ export function drawScarecrow(ctx, x, y, t = 0, gust = 0.5, scale = 1) {
   ctx.restore();
 }
 
+export function drawFieldWorker(ctx, x, y, t = 0, seed = 0, coat = '#e6e0d2', scale = 1) {
+  // فلاح بينحني على الغيط وبيضرب بالفأس: دورة بطيئة، مش اهتزاز
+  const cyc = t * 0.55 + seed;
+  const bend = (Math.sin(cyc) + 1) / 2;          // 0 = واقف، 1 = منحني
+  const hit = Math.max(0, Math.sin(cyc - 0.9));   // لحظة نزول الفأس
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  // ظل
+  ctx.fillStyle = 'rgba(40, 28, 16, .18)';
+  ctx.beginPath();
+  ctx.ellipse(0.6, 1.6, 4.4, 1.8, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // رجلين ثابتين شوية متباعدين
+  ctx.strokeStyle = '#5a4430';
+  ctx.lineWidth = 1.5;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-1.4, 1.6);
+  ctx.lineTo(-1.9, -4.2 + bend * 1.2);
+  ctx.moveTo(1.6, 1.6);
+  ctx.lineTo(1.1, -4.2 + bend * 1.2);
+  ctx.stroke();
+  // الجلابية منحنية
+  ctx.save();
+  ctx.translate(0, -4.2 + bend * 1.2);
+  ctx.rotate(bend * 0.62);
+  ctx.fillStyle = coat;
+  ctx.beginPath();
+  ctx.moveTo(-3.1, 0.4);
+  ctx.quadraticCurveTo(-2.7, -4.4, -1.8, -6.6);
+  ctx.lineTo(2.0, -6.6);
+  ctx.quadraticCurveTo(2.8, -4.2, 3.1, 0.4);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(120, 96, 66, .3)';
+  ctx.lineWidth = 0.5;
+  ctx.stroke();
+  // دراعين ماسكين الفأس
+  ctx.strokeStyle = '#c98f63';
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.moveTo(-1.6, -5.4);
+  ctx.lineTo(-2.6 + bend * 1.4, -2.4 + bend * 0.6);
+  ctx.moveTo(1.8, -5.4);
+  ctx.lineTo(0.4 + bend * 1.8, -1.6 + bend * 0.4);
+  ctx.stroke();
+  // الراس والطرحة
+  ctx.fillStyle = '#8d6a4a';
+  ctx.beginPath();
+  ctx.ellipse(0.2, -8.2, 2.5, 2.3, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#c98f63';
+  ctx.beginPath();
+  ctx.arc(0.9, -8.5, 1.9, 0, Math.PI * 2);
+  ctx.fill();
+  // الفأس: عصاية طويلة وشفرتها بتلمس الأرض لما ينزل
+  const hx = 0.4 + bend * 2.4;
+  const hy = -1.6 + bend * 0.4;
+  ctx.strokeStyle = '#8a6236';
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.moveTo(hx - 1.4, hy - 9.4 + bend * 2.2);
+  ctx.lineTo(hx + 2.6, hy + 2.2);
+  ctx.stroke();
+  ctx.strokeStyle = '#b9b2a4';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(hx + 2.6, hy + 2.2);
+  ctx.lineTo(hx + 4.2, hy + 3.4);
+  ctx.stroke();
+  ctx.restore();
+  // تراب طاير لحظة الضربة
+  if (hit > 0.25) {
+    const k = (hit - 0.25) / 0.75;
+    ctx.fillStyle = `rgba(150, 112, 66, ${0.32 * (1 - k)})`;
+    for (let i = 0; i < 3; i++) {
+      const ang = -0.5 - i * 0.5;
+      const d = 1.5 + k * 4;
+      ctx.beginPath();
+      ctx.arc(4.6 + Math.cos(ang) * d, 2.4 + Math.sin(ang) * d * 0.5, 0.9 * (1 - k * 0.5), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
 export function drawHaystack(ctx, x, y, scale = 1) {
   ctx.save();
   ctx.translate(x, y);

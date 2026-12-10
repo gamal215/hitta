@@ -120,6 +120,18 @@ function rebuild() {
         if (hs.length === 2) break;
       }
       state.props.haystacks = hs;
+      // فلاحين شغالين في الغيط، بعيد عن الفزاعة والكوم
+      const busy = [pick, ...hs];
+      const workers = [];
+      const coats = ['#e6e0d2', '#cfd8c8', '#d8cfc0'];
+      for (const s of scored) {
+        const f = s.f;
+        if (busy.some((o) => Math.abs(o.x - f.x) + Math.abs(o.y - f.y) < 2)) continue;
+        if (workers.some((o) => Math.abs(o.x - f.x) + Math.abs(o.y - f.y) < 3)) continue;
+        workers.push({ x: f.x, y: f.y, seed: workers.length * 2.1 + 0.7, coat: coats[workers.length % coats.length] });
+        if (workers.length === 2) break;
+      }
+      state.props.workers = workers;
     }
   }
 
@@ -903,6 +915,10 @@ function render() {
     for (const hs of state.props.haystacks || []) {
       const c = art.tileCenter(hs.x, hs.y);
       art.drawHaystack(ctx, c.cx + dx, c.cy + dy + 5, 1.12);
+    }
+    for (const w of state.props.workers || []) {
+      const c = art.tileCenter(w.x, w.y);
+      art.drawFieldWorker(ctx, c.cx + dx, c.cy + dy + 4, state.t, w.seed, w.coat, 1.3);
     }
     ctx.restore();
   }
