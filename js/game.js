@@ -744,8 +744,30 @@ function render() {
   const dy = -b.minY;
   ctx.drawImage(statics.canvas, 0, 0, b.w, b.h);
 
+  // انعكاس القمر على الميّة، بيروح وبييجي مع الموج
+  const nightNow = art.PRESETS[state.preset].night;
+  if (nightNow) {
+    const moon = art.skyMoon(vw, vh, state.preset);
+    if (moon) {
+      const moonMapX = (moon.x - (view.ox + (view.driftX || 0))) / s;
+      const spread = 96;
+      for (const tile of state.waterTiles) {
+        const c = art.tileCenter(tile.x, tile.y);
+        const tx = c.cx + dx;
+        const ty = c.cy + dy;
+        const d = (tx - moonMapX) / spread;
+        const k = Math.exp(-d * d * 0.75);
+        if (k > 0.03) {
+          art.drawMoonGlint(ctx, tx, ty + 1, k, state.t, tile.seed * 0.13);
+          art.drawMoonGlint(ctx, tx + 5, ty + 4, k * 0.8, state.t * 1.3, tile.seed * 0.29);
+          art.drawMoonGlint(ctx, tx - 6, ty - 2, k * 0.6, state.t * 0.8, tile.seed * 0.41);
+        }
+      }
+    }
+  }
+
   // فراشات نور في الليل
-  if (art.PRESETS[state.preset].night && state.fireflies && state.fireflies.length) {
+  if (nightNow && state.fireflies && state.fireflies.length) {
     art.drawFireflies(ctx, state.fireflies, state.t, dx, dy);
   }
 
@@ -839,7 +861,10 @@ function render() {
     const step = Math.max(1, Math.ceil(statics.movers.lamps.length / 40));
     for (let i = 0; i < statics.movers.lamps.length; i += step) {
       const lamp = statics.movers.lamps[i];
-      art.drawGlow(ctx, lamp.x, lamp.y, lamp.r, strength);
+      // رعشة خفيفة في النور، زي لمبة زيت
+      const flick = 0.86 + 0.14 * Math.sin(state.t * 2.3 + lamp.x * 0.07);
+      art.drawGlow(ctx, lamp.x, lamp.y, lamp.r, strength * flick);
+      art.drawLampPool(ctx, lamp.x, lamp.y + lamp.r * 0.55, lamp.r * 1.7, lamp.r * 0.62, (pal.night ? 0.2 : 0.1) * flick);
     }
   }
 

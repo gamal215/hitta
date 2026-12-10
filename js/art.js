@@ -1657,6 +1657,17 @@ function starsFor(w, h) {
   return list;
 }
 
+// مكان القمر في سما الليل، عشان الميّة تعكس نفس النور
+export function skyMoon(w, h, preset) {
+  const pal = PRESETS[preset];
+  if (!pal.night) return null;
+  return {
+    x: w * (0.5 + (pal.sunX || 0) * 0.36),
+    y: h * 0.2,
+    r: Math.min(w, h) * 0.052,
+  };
+}
+
 export function drawSky(ctx, w, h, preset, t = 0) {
   const pal = PRESETS[preset];
   const g = ctx.createLinearGradient(0, 0, 0, h);
@@ -1665,8 +1676,9 @@ export function drawSky(ctx, w, h, preset, t = 0) {
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, w, h);
 
-  const sx = w * (0.5 + (pal.sunX || 0) * 0.36);
-  const sy = h * (pal.night ? 0.2 : (w < 560 ? 0.24 : 0.14));
+  const moonSky = pal.night ? skyMoon(w, h, preset) : null;
+  const sx = moonSky ? moonSky.x : w * (0.5 + (pal.sunX || 0) * 0.36);
+  const sy = moonSky ? moonSky.y : h * (w < 560 ? 0.24 : 0.14);
 
   // ليل: نجوم وقمر بدل الشمس
   if (pal.night) {
@@ -1870,6 +1882,42 @@ export function drawGlow(ctx, x, y, r, alpha) {
   ctx.beginPath();
   ctx.arc(x, y, r, 0, Math.PI * 2);
   ctx.fill();
+}
+
+// بقة نور على الأرض تحت النافذة، مش دايرة في الهوا
+export function drawLampPool(ctx, x, y, rx, ry, alpha) {
+  if (alpha <= 0.01) return;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(1, ry / rx);
+  const g = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
+  g.addColorStop(0, `rgba(255, 186, 104, ${alpha})`);
+  g.addColorStop(0.55, `rgba(255, 168, 88, ${alpha * 0.42})`);
+  g.addColorStop(1, 'rgba(255, 160, 80, 0)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(0, 0, rx, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+// لمعة القمر على سطح الميّة: بتقرب من عمود القمر وتبعد
+export function drawMoonGlint(ctx, x, y, k, t, seed) {
+  if (k <= 0.02) return;
+  const wob = Math.sin(t * 1.7 + seed * 2.1) * 0.5 + 0.5;
+  const a = Math.min(0.85, k * (0.45 + 0.8 * wob));
+  const rx = 11 + k * 13 + wob * 3;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(1, 0.34);
+  const g = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
+  g.addColorStop(0, `rgba(232, 242, 255, ${a})`);
+  g.addColorStop(1, 'rgba(200, 220, 255, 0)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(0, 0, rx, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
 }
 
 export function drawAnimal(ctx, x, y, kind, phase, gait = 1, graze = 0) {
