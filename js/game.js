@@ -58,13 +58,25 @@ function rebuild() {
 
   state.waterTiles = [];
   state.houses = [];
+  state.greenTiles = [];
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const cell = out.cells[y][x];
       if (cell.base === 'w') state.waterTiles.push({ x, y, seed: (x * 31 + y * 57) % 100 });
       if (cell.base === 'h') state.houses.push({ x, y, kind: cell.kind });
+      if (cell.base === 'f' || cell.base === 'p' || cell.kind === 'palms' || cell.kind === 'grove') {
+        state.greenTiles.push({ x, y });
+      }
     }
   }
+  // فراشات نور فوق الزرع، بتظهر في الليل بس
+  state.fireflies = state.greenTiles
+    .filter(() => Math.random() < 0.16)
+    .slice(0, 22)
+    .map((tile, i) => {
+      const { cx, cy } = art.tileCenter(tile.x, tile.y);
+      return { x: cx + (Math.random() - 0.5) * 12, y: cy - 6 - Math.random() * 14, seed: i * 1.7 + Math.random() };
+    });
   spawnWalkers();
   fit();
   render();
@@ -720,7 +732,7 @@ function render() {
   const b = statics.bounds;
 
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  art.drawSky(ctx, vw, vh, state.preset);
+  art.drawSky(ctx, vw, vh, state.preset, state.t);
   art.drawClouds(ctx, vw, vh, state.t, state.preset);
 
   ctx.save();
@@ -731,6 +743,11 @@ function render() {
   const dx = -b.minX;
   const dy = -b.minY;
   ctx.drawImage(statics.canvas, 0, 0, b.w, b.h);
+
+  // فراشات نور في الليل
+  if (art.PRESETS[state.preset].night && state.fireflies && state.fireflies.length) {
+    art.drawFireflies(ctx, state.fireflies, state.t, dx, dy);
+  }
 
   // بوص الشط بيتمايل مع نفس النسيم (مواضعه في مساحة الخريطة المخزّنة)
   const gustNow = state.gust || 0.5;
@@ -818,7 +835,7 @@ function render() {
   const pal = art.PRESETS[state.preset];
 
   if (pal.night || pal.lamp > 0.3) {
-    const strength = pal.night ? 0.24 : 0.14;
+    const strength = pal.night ? 0.46 : 0.14;
     const step = Math.max(1, Math.ceil(statics.movers.lamps.length / 40));
     for (let i = 0; i < statics.movers.lamps.length; i += step) {
       const lamp = statics.movers.lamps[i];
@@ -1095,6 +1112,9 @@ function boot() {
   const saved = load();
   const fluidParam = new URLSearchParams(location.search).get('fluid');
   if (fluidParam && art.FLUID_KEYS.includes(fluidParam)) state.fluid = fluidParam;
+  // ?time=night يفتح على وقت معيّن، زي ?fluid=
+  const timeParam = new URLSearchParams(location.search).get('time');
+  if (timeParam && PRESETS.includes(timeParam)) state.preset = timeParam;
   setGrid(saved || parse(DEFAULT_MAP.join('\n')));
   document.getElementById('timeLabel').textContent = PRESET_NAMES[state.preset];
   document.body.dataset.preset = state.preset;

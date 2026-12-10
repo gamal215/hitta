@@ -77,17 +77,17 @@ export const PRESETS = {
     sky: ['#22334e', '#0e1724'],
     haze: 'rgba(60, 100, 160, .20)',
     shade: 'rgba(4, 10, 20, .40)',
-    water: ['#3f6d84', '#22485c'],
-    waterDeep: '#1a3a4c',
-    sand: ['#8f8469', '#776d54'],
-    soil: ['#6d5942', '#554430'],
-    field: ['#556f42', '#3d5330'],
-    road: ['#7d735c', '#655c47'],
-    wall: ['#a08b6b', '#827054'],
-    wallSide: '#6c5c45',
-    roof: '#5e4834',
-    frond: ['#3a5b3c', '#26402a'],
-    trunk: '#4f3d2b',
+    water: ['#2f5170', '#193552'],
+    waterDeep: '#132b46',
+    sand: ['#6a625c', '#58514c'],
+    soil: ['#51423f', '#3f3232'],
+    field: ['#3f523f', '#2d3d32'],
+    road: ['#5c5552', '#4b4443'],
+    wall: ['#76675d', '#60534c'],
+    wallSide: '#504441',
+    roof: '#463534',
+    frond: ['#2b433a', '#1c2f2d'],
+    trunk: '#3a2d2e',
     night: true,
     lamp: 1,
     sunX: 0.0,
@@ -1638,7 +1638,26 @@ export function drawFarPalms(ctx, width, height, preset) {
 
 /* ------------------------------------------------------ طبقات متحركة/نور --- */
 
-export function drawSky(ctx, w, h, preset) {
+// نجوم الليل: مواضعها ثابتة، بتتحسب مرة واحدة
+let starField = null;
+function starsFor(w, h) {
+  if (starField && starField.w === w && starField.h === h) return starField.list;
+  const r = seeded(9137);
+  const list = [];
+  const n = Math.round((w * h) / 9000);
+  for (let i = 0; i < n; i++) {
+    list.push({
+      x: r() * w,
+      y: r() * h * 0.72,
+      rad: 0.5 + r() * 1.1,
+      seed: r() * 9,
+    });
+  }
+  starField = { w, h, list };
+  return list;
+}
+
+export function drawSky(ctx, w, h, preset, t = 0) {
   const pal = PRESETS[preset];
   const g = ctx.createLinearGradient(0, 0, 0, h);
   g.addColorStop(0, pal.sky[0]);
@@ -1646,18 +1665,69 @@ export function drawSky(ctx, w, h, preset) {
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, w, h);
 
-  // هالة الشمس في ناحية اتجاه النور
   const sx = w * (0.5 + (pal.sunX || 0) * 0.36);
   const sy = h * (pal.night ? 0.2 : (w < 560 ? 0.24 : 0.14));
+
+  // ليل: نجوم وقمر بدل الشمس
+  if (pal.night) {
+    for (const st of starsFor(w, h)) {
+      const tw = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(t * 0.9 + st.seed * 3));
+      ctx.fillStyle = `rgba(226, 236, 255, ${0.25 + tw * 0.5})`;
+      ctx.beginPath();
+      ctx.arc(st.x, st.y, st.rad * (0.7 + tw * 0.5), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // هالة القمر
+    const mr = Math.min(w, h) * 0.052;
+    const halo = ctx.createRadialGradient(sx, sy, mr * 0.6, sx, sy, mr * 7);
+    halo.addColorStop(0, 'rgba(206, 224, 255, .3)');
+    halo.addColorStop(0.35, 'rgba(186, 208, 250, .12)');
+    halo.addColorStop(1, 'rgba(186, 208, 250, 0)');
+    ctx.fillStyle = halo;
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#eef3ff';
+    ctx.beginPath();
+    ctx.arc(sx, sy, mr, 0, Math.PI * 2);
+    ctx.fill();
+    // فوهات خفيفة على القمر
+    ctx.fillStyle = 'rgba(196, 208, 232, .55)';
+    for (const [cx2, cy2, rr2] of [[-0.3, -0.2, 0.22], [0.28, 0.12, 0.16], [0.05, 0.42, 0.12]]) {
+      ctx.beginPath();
+      ctx.arc(sx + cx2 * mr, sy + cy2 * mr, rr2 * mr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    return;
+  }
+
+  // هالة الشمس في ناحية اتجاه النور
   const rg = ctx.createRadialGradient(sx, sy, 0, sx, sy, Math.max(w, h) * 0.6);
-  rg.addColorStop(0, pal.night ? 'rgba(190, 210, 255, .22)' : 'rgba(255, 236, 190, .5)');
+  rg.addColorStop(0, 'rgba(255, 236, 190, .5)');
   rg.addColorStop(1, 'rgba(255, 236, 190, 0)');
   ctx.fillStyle = rg;
   ctx.fillRect(0, 0, w, h);
-  if (!pal.night) {
-    ctx.fillStyle = 'rgba(255, 248, 220, .8)';
+  ctx.fillStyle = 'rgba(255, 248, 220, .8)';
+  ctx.beginPath();
+  ctx.arc(sx, sy, Math.min(w, h) * 0.045, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+/** فراشات نور طايرة فوق الحقول في الليل. */
+export function drawFireflies(ctx, list, t, dx = 0, dy = 0) {
+  for (const f of list) {
+    const k = 0.5 + 0.5 * Math.sin(t * (0.9 + f.seed * 0.08) + f.seed * 4);
+    if (k < 0.12) continue;
+    const x = f.x + dx + Math.sin(t * 0.5 + f.seed) * 6;
+    const y = f.y + dy + Math.cos(t * 0.42 + f.seed * 1.7) * 5;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, 10);
+    g.addColorStop(0, `rgba(255, 232, 150, ${0.72 * k})`);
+    g.addColorStop(1, 'rgba(255, 232, 150, 0)');
+    ctx.fillStyle = g;
     ctx.beginPath();
-    ctx.arc(sx, sy, Math.min(w, h) * 0.045, 0, Math.PI * 2);
+    ctx.arc(x, y, 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = `rgba(255, 250, 214, ${0.95 * k})`;
+    ctx.beginPath();
+    ctx.arc(x, y, 1.5, 0, Math.PI * 2);
     ctx.fill();
   }
 }
