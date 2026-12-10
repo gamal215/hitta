@@ -6,6 +6,8 @@ import * as art from './art.js';
 import * as sound from './sound.js';
 
 const STORE_KEY = 'hitta.v1';
+// ?postcard=1 بيوري البطاقة بدل اللعبة (للمعاينة والتصوير)
+const POSTCARD_MODE = new URLSearchParams(location.search).has('postcard');
 const PRESETS = ['dawn', 'noon', 'dusk', 'night'];
 const PRESET_NAMES = { dawn: 'فجر', noon: 'نهار', dusk: 'عصر', night: 'ليل' };
 const COATS = ['#f6efe2', '#ece3d1', '#f6efe2', '#33506e', '#8d5a3b', '#d9c7a6'];
@@ -162,7 +164,8 @@ function rebuild() {
     });
   spawnWalkers();
   fit();
-  render();
+  if (POSTCARD_MODE) showPostcard();
+  else render();
 }
 
 function roadAt(x, y) {
@@ -1086,11 +1089,11 @@ function debugTitle() {
 }
 
 function frame(now) {
-  const dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016);
-  last = now;
   // بنطلب الفريم الجاي قبل أي شغل: كده أي استثناء مش هيوقف الحركة
   requestAnimationFrame(frame);
   try {
+    const dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016);
+    last = now;
     update(dt);
     view.driftX = Math.sin(state.t * 0.11) * 6 + Math.sin(state.t * 0.037) * 3;
     view.driftY = Math.cos(state.t * 0.083) * 3.5;
@@ -1101,6 +1104,116 @@ function frame(now) {
     if (window.__frameErrors <= 3) console.error(err);
   }
   if (DEBUG) debugTitle();
+}
+
+/* ?postcard=1 بيوري البطاقة في صورة على الشاشة بدل اللعبة، عشان تتشاف وتتصوّر */
+function showPostcard() {
+  const card = makePostcard();
+  let img = document.getElementById('cardPreview');
+  if (!img) {
+    img = document.createElement('img');
+    img.id = 'cardPreview';
+    img.alt = 'بطاقة من أرضك';
+    img.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#1b1a17;z-index:9';
+    document.body.append(img);
+  }
+  img.src = card.toDataURL('image/png');
+}
+
+/* ------------------------------------------------------------- البطاقة --- */
+
+/* البطاقة: صورة من أرضك بسما ووقت اليوم، من غير أي واجهة. بتتصدّر PNG
+   بنفس الرسم الموجود، مش بلقطة شاشة، فبتطلع نضيفة بحجم كبير. */
+function makePostcard() {
+  const W = 1200;
+  const H = 900;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const c = canvas.getContext('2d');
+  const pal = art.PRESETS[state.preset];
+
+  art.drawSky(c, W, H, state.preset, state.t);
+  art.drawHaze(c, W, H, state.preset);
+
+  // الأرض في النص، بمقاس يخلي في هوا حواليها
+  const b = statics.bounds;
+  const pad = 64;
+  const k = Math.min((W - pad * 2) / b.w, (H - 250) / b.h);
+  const dw = b.w * k;
+  const dh = b.h * k;
+  const ox = (W - dw) / 2;
+  const oy = 120 + (H - 250 - dh) / 2;
+  c.drawImage(statics.canvas, ox, oy, dw, dh);
+
+  // الحاجات اللي بتترسم في الحلقة (خوص النخل، البوص، المراكب، الفوانيس)
+  // بتترسم على طبقة بنفس مقاس ومقاس الكانفس المخزّن بالظبط، عشان تطلع في مكانها
+  const layer = document.createElement('canvas');
+  layer.width = statics.canvas.width;
+  layer.height = statics.canvas.height;
+  const lc = layer.getContext('2d');
+  lc.setTransform(1, 0, 0, 1, 0, 0);
+  const gust = state.gust || 0.5;
+  for (const palm of statics.movers.palms) art.drawPalmCrown(lc, palm, pal, state.t, gust);
+  for (const reed of statics.movers.reeds || []) art.drawReedBlade(lc, reed, pal, state.t, gust);
+  for (const boat of statics.movers.boats) art.drawBoat(lc, boat.x, boat.y, state.t * 1.2 + boat.x);
+  for (const sail of statics.movers.sails) art.drawSail(lc, sail.x, sail.y, (sail.angle || 0) + sail.x * 0.35, sail.r);
+  if (pal.night || pal.lamp > 0.3) {
+    const strength = pal.night ? 0.46 : 0.14;
+    for (const lamp of statics.movers.lamps) {
+      art.drawGlow(lc, lamp.x, lamp.y, lamp.r, strength);
+      art.drawLampPool(lc, lamp.x, lamp.y + lamp.r * 0.55, lamp.r * 1.7, lamp.r * 0.62, pal.night ? 0.2 : 0.1);
+    }
+  }
+  c.drawImage(layer, ox, oy, dw, dh);
+
+  art.drawPaper(c, W, H, state.preset);
+  art.drawVignette(c, W, H, state.preset);
+
+  // الاسم والوقت والتوقيع، على شريط فاتح تحت
+  const bandH = 128;
+  const g = c.createLinearGradient(0, H - bandH, 0, H);
+  g.addColorStop(0, pal.night ? 'rgba(14, 22, 38, 0)' : 'rgba(255, 248, 236, 0)');
+  g.addColorStop(1, pal.night ? 'rgba(14, 22, 38, .82)' : 'rgba(255, 248, 236, .88)');
+  c.fillStyle = g;
+  c.fillRect(0, H - bandH, W, bandH);
+
+  const ink = pal.night ? '#f2e7d3' : '#3b2b1c';
+  const soft = pal.night ? 'rgba(242, 231, 211, .72)' : 'rgba(59, 43, 28, .66)';
+  const font = (size, weight) => `${weight || 600} ${size}px "Noto Kufi Arabic", "Cairo", system-ui, -apple-system, "Segoe UI", sans-serif`;
+
+  c.textAlign = 'right';
+  c.direction = 'rtl';
+  c.fillStyle = ink;
+  c.font = font(52, 700);
+  c.fillText('حِتّة', W - 56, H - 56);
+  c.font = font(24, 400);
+  c.fillStyle = soft;
+  c.fillText(`أرض ${PRESET_NAMES[state.preset]}`, W - 56, H - 22);
+
+  c.textAlign = 'left';
+  c.fillStyle = soft;
+  c.font = font(20, 400);
+  c.fillText('© جمال أيمن', 56, H - 30);
+  c.font = font(17, 400);
+  c.fillStyle = pal.night ? 'rgba(242, 231, 211, .5)' : 'rgba(59, 43, 28, .45)';
+  c.fillText('gamal215.github.io/hitta', 56, H - 58);
+
+  return canvas;
+}
+
+function savePostcard() {
+  try {
+    const canvas = makePostcard();
+    const a = document.createElement('a');
+    a.download = `hitta-${state.preset}.png`;
+    a.href = canvas.toDataURL('image/png');
+    a.click();
+    toast('البطاقة نزلت على جهازك');
+  } catch (err) {
+    toast('مقدرتش أطلع البطاقة');
+    console.error(err);
+  }
 }
 
 /* ---------------------------------------------------------------- التخزين --- */
@@ -1301,6 +1414,9 @@ function wire() {
     setPreset(PRESETS[(i + 1) % PRESETS.length]);
   });
 
+  const cardBtn = document.getElementById('cardBtn');
+  if (cardBtn) cardBtn.addEventListener('click', savePostcard);
+
   document.getElementById('shareBtn').addEventListener('click', () => {
     document.getElementById('codeOut').value = encode(state.grid);
     openSheet('shareSheet');
@@ -1417,7 +1533,16 @@ function boot() {
   }
   if (framesParam) render();
   if (DEBUG) debugTitle();
-  requestAnimationFrame(frame);
+  // ?postcard=1 بيرسم البطاقة ويوقف الحلقة، عشان تفضل معروضة زي ما هي
+  if (query.has('postcard')) {
+    try {
+      showPostcard();
+    } catch (err) {
+      document.title = 'carderr=' + (err && err.message ? err.message : String(err));
+      console.error(err);
+    }
+  }
+  else requestAnimationFrame(frame);
   setTimeout(() => document.body.classList.add('ready'), 60);
 }
 

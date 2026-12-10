@@ -53,7 +53,7 @@ check_one() {
 }
 
 # كل وقت وكل سايل، مع ٣٠٠ فريم متسلسلة: أي خطأ في أي فريم بيظهر هنا
-for q in "" "time=dawn" "time=dusk" "time=night" "fluid=lava" "fluid=honey" "fluid=oil" "brush=w&hue=170&dens=0.9" "brush=w&hue=30&dens=0.2"; do
+for q in "" "time=dawn" "time=dusk" "time=night" "fluid=lava" "fluid=honey" "fluid=oil" "brush=w&hue=170&dens=0.9" "brush=w&hue=30&dens=0.2" "postcard=1" "postcard=1&time=night"; do
   label=${q:-default}
   check_one "$label" "${URL}?debug=1&frames=${FRAMES}&${q}" "$EXPECT"
 done
