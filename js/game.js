@@ -14,6 +14,7 @@ const state = {
   grid: null,
   cells: null,
   preset: 'noon',
+  fluid: 'river',
   brush: 'h',
   undo: [],
   walkers: [],
@@ -53,7 +54,7 @@ function rebuild() {
   const width = state.grid[0].length;
   const out = resolve(state.grid, RULES);
   state.cells = out.cells;
-  statics = art.buildStatic(width, height, out.cells, state.preset);
+  statics = art.buildStatic(width, height, out.cells, state.preset, state.fluid);
 
   state.waterTiles = [];
   state.houses = [];
@@ -688,21 +689,23 @@ function render() {
     art.drawPalmCrown(ctx, palm, palNow, state.t);
   }
 
-  // لمعة المية: طبقتين بتتحركوا في اتجاهين
+  // لمعة المية: طبقتين بتتحركوا في اتجاهين — نفس النظام لكل السوائل،
+  // الفرق في اللون والكثافة (مدى الموجة وسرعتها) اللي جايين من FLUIDS.
+  const fluid = art.FLUIDS[state.fluid] || art.FLUIDS.river;
   ctx.lineCap = 'round';
   for (const tile of state.waterTiles) {
     const { cx, cy } = art.tileCenter(tile.x, tile.y);
     const sx0 = cx + dx;
     const sy0 = cy + dy;
-    const wave = Math.sin(state.t * 1.4 + tile.seed) * 4;
-    ctx.strokeStyle = 'rgba(255, 255, 255, .34)';
+    const wave = Math.sin(state.t * 1.4 * fluid.speed + tile.seed) * 4 * fluid.amp;
+    ctx.strokeStyle = fluid.shimmer;
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(sx0 - 10 + wave, sy0 + 3);
     ctx.quadraticCurveTo(sx0 - 3 + wave, sy0 - 1, sx0 + 4 + wave, sy0 + 3);
     ctx.stroke();
-    const wave2 = Math.cos(state.t * 1.1 + tile.seed * 1.7) * 5;
-    ctx.strokeStyle = 'rgba(255, 255, 255, .18)';
+    const wave2 = Math.cos(state.t * 1.1 * fluid.speed + tile.seed * 1.7) * 5 * fluid.amp;
+    ctx.strokeStyle = fluid.shimmer2;
     ctx.lineWidth = 1.4;
     ctx.beginPath();
     ctx.moveTo(sx0 - 6 - wave2, sy0 + 9);
@@ -710,18 +713,49 @@ function render() {
     ctx.stroke();
   }
 
-  // رغاوي على حد الشط
-  for (const tile of statics.movers.water) {
-    const k = (Math.sin(state.t * 0.9 + tile.seed) + 1) * 0.5;
-    ctx.strokeStyle = `rgba(255, 255, 255, ${0.16 + k * 0.2})`;
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.ellipse(tile.x, tile.y + 12 + k * 1.2, 11 + k * 2, 2.4, 0, Math.PI * 0.15, Math.PI * 0.85);
-    ctx.stroke();
+  // شرر طالع من الحمم: نفس البلاطات، بس جزيئات بتطلع وتبرد
+  if (fluid.embers) {
+    for (const tile of state.waterTiles) {
+      const { cx, cy } = art.tileCenter(tile.x, tile.y);
+      // شقوق مولّعة على السطح
+      const jit = Math.sin(state.t * 1.7 + tile.seed) * 2;
+      ctx.strokeStyle = 'rgba(255, 238, 176, .5)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(cx + dx - 8, cy + dy + 2 + jit);
+      ctx.lineTo(cx + dx - 2, cy + dy - 2 + jit * 0.4);
+      ctx.lineTo(cx + dx + 3, cy + dy + 3 + jit * 0.3);
+      ctx.lineTo(cx + dx + 9, cy + dy - 1 + jit * 0.5);
+      ctx.stroke();
+      const k = (state.t * 0.55 + tile.seed * 0.37) % 1;
+      const ex = cx + dx + Math.sin(tile.seed * 2.1 + k * 6) * 7;
+      const ey = cy + dy - k * 26;
+      ctx.globalAlpha = (1 - k) * 0.85;
+      ctx.fillStyle = k > 0.55 ? '#ffd06a' : '#ff8a3c';
+      ctx.beginPath();
+      ctx.arc(ex, ey, 1.9 - k * 0.9, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
   }
 
-  for (const boat of statics.movers.boats) {
-    art.drawBoat(ctx, boat.x, boat.y, state.t * 1.2 + boat.x);
+  // رغاوي على حد الشط (بس لو السايل بيعمل رغاوي)
+  if (fluid.foam) {
+    for (const tile of statics.movers.water) {
+      const k = (Math.sin(state.t * 0.9 * fluid.speed + tile.seed) + 1) * 0.5;
+      const foamBase = fluid.foamColor.replace(/[\d.]+\)$/, '');
+      ctx.strokeStyle = `${foamBase}${0.16 + k * 0.24})`;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(tile.x, tile.y + 12 + k * 1.2, 11 + k * 2, 2.4, 0, Math.PI * 0.15, Math.PI * 0.85);
+      ctx.stroke();
+    }
+  }
+
+  if (fluid.boats) {
+    for (const boat of statics.movers.boats) {
+      art.drawBoat(ctx, boat.x, boat.y, state.t * 1.2 + boat.x);
+    }
   }
 
   for (const sail of statics.movers.sails) {
@@ -747,12 +781,14 @@ function render() {
     art.drawAnimal(ctx, cx + dx, cy + 4 + dy, animal.kind, animal.phase);
   }
 
-  for (const boat of state.riverBoats) {
-    const { cx, cy } = art.tileCenter(boat.fx, boat.fy);
-    const bx = cx + dx;
-    const by = cy + 6 + dy;
-    art.drawWake(ctx, bx - boat.dx * 10, by + 2, boat.dx || 1, boat.phase);
-    art.drawBoat(ctx, bx, by, boat.bob);
+  if (fluid.boats) {
+    for (const boat of state.riverBoats) {
+      const { cx, cy } = art.tileCenter(boat.fx, boat.fy);
+      const bx = cx + dx;
+      const by = cy + 6 + dy;
+      art.drawWake(ctx, bx - boat.dx * 10, by + 2, boat.dx || 1, boat.phase);
+      art.drawBoat(ctx, bx, by, boat.bob);
+    }
   }
 
   for (const walker of state.walkers) {
@@ -798,7 +834,7 @@ function frame(now) {
 
 function save() {
   try {
-    localStorage.setItem(STORE_KEY, JSON.stringify({ map: encode(state.grid), preset: state.preset }));
+    localStorage.setItem(STORE_KEY, JSON.stringify({ map: encode(state.grid), preset: state.preset, fluid: state.fluid }));
   } catch {
     /* التخزين مقفول؟ مفيش مشكلة، اللعبة شغالة */
   }
@@ -811,6 +847,7 @@ function load() {
     const data = JSON.parse(raw);
     const grid = decode(data.map);
     if (data.preset && PRESETS.includes(data.preset)) state.preset = data.preset;
+    if (data.fluid && art.FLUID_KEYS.includes(data.fluid)) state.fluid = data.fluid;
     return grid;
   } catch {
     return null;
@@ -846,6 +883,14 @@ function setBrush(key) {
   for (const button of document.querySelectorAll('.brush')) {
     button.setAttribute('aria-pressed', String(button.dataset.key === key));
   }
+}
+
+function setFluid(key) {
+  state.fluid = key;
+  const label = document.getElementById('fluidLabel');
+  if (label) label.textContent = art.FLUIDS[key].name;
+  rebuild();
+  save();
 }
 
 function setPreset(name) {
@@ -889,6 +934,14 @@ function wire() {
     rebuild();
     save();
   });
+
+  const fluidBtn = document.getElementById('fluidBtn');
+  if (fluidBtn) {
+    fluidBtn.addEventListener('click', () => {
+      const i = art.FLUID_KEYS.indexOf(state.fluid);
+      setFluid(art.FLUID_KEYS[(i + 1) % art.FLUID_KEYS.length]);
+    });
+  }
 
   document.getElementById('timeBtn').addEventListener('click', () => {
     const i = PRESETS.indexOf(state.preset);
@@ -976,9 +1029,13 @@ function boot() {
   buildPalette();
   buildRulesSheet();
   const saved = load();
+  const fluidParam = new URLSearchParams(location.search).get('fluid');
+  if (fluidParam && art.FLUID_KEYS.includes(fluidParam)) state.fluid = fluidParam;
   setGrid(saved || parse(DEFAULT_MAP.join('\n')));
   document.getElementById('timeLabel').textContent = PRESET_NAMES[state.preset];
   document.body.dataset.preset = state.preset;
+  const fluidLabel = document.getElementById('fluidLabel');
+  if (fluidLabel) fluidLabel.textContent = art.FLUIDS[state.fluid].name;
   layout();
   const framesParam = Number(new URLSearchParams(location.search).get('frames') || 0);
   try {

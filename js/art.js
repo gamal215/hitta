@@ -94,6 +94,69 @@ export const PRESETS = {
   },
 };
 
+/* ميّة واحدة بأربع شخصيات: نفس البلاطات، نفس الرسم، بس الكثافة واللون
+   بيتغيروا. ده اللي بيخلي نهر واحد يبقى حمم أو عسل أو زيت من غير أي كود جديد. */
+export const FLUIDS = {
+  river: {
+    name: 'نهر',
+    top: null,                 // null = ياخد لون الوقت من البريسِت
+    deep: null,
+    foam: true,
+    foamColor: 'rgba(255, 255, 255, .42)',
+    shimmer: 'rgba(255, 255, 255, .34)',
+    shimmer2: 'rgba(255, 255, 255, .18)',
+    amp: 1,
+    speed: 1,
+    embers: false,
+    glow: 0,
+    boats: true,
+  },
+  lava: {
+    name: 'حمم',
+    top: ['#ff7d2e', '#b62a0c'],
+    deep: '#6d1806',
+    foam: false,
+    foamColor: 'rgba(255, 190, 120, .5)',
+    shimmer: 'rgba(255, 236, 160, .7)',
+    shimmer2: 'rgba(255, 150, 70, .42)',
+    amp: 0.55,
+    speed: 0.5,
+    embers: true,
+    glow: 0.5,
+    boats: false,
+  },
+  honey: {
+    name: 'عسل',
+    top: ['#f0b93c', '#c8862a'],
+    deep: '#8f5c1c',
+    foam: true,
+    foamColor: 'rgba(255, 240, 190, .5)',
+    shimmer: 'rgba(255, 247, 214, .5)',
+    shimmer2: 'rgba(255, 225, 150, .26)',
+    amp: 0.68,
+    speed: 0.55,
+    embers: false,
+    glow: 0,
+    boats: true,
+  },
+  oil: {
+    name: 'زيت',
+    top: ['#2f3440', '#1b2029'],
+    deep: '#12161d',
+    foam: false,
+    foamColor: 'rgba(200, 220, 255, .35)',
+    shimmer: 'rgba(150, 200, 255, .3)',
+    shimmer2: 'rgba(190, 150, 255, .24)',
+    amp: 0.45,
+    speed: 0.4,
+    embers: false,
+    glow: 0,
+    boats: false,
+  },
+};
+
+export const FLUID_KEYS = ['river', 'lava', 'honey', 'oil'];
+
 /* ------------------------------------------------------------- أدوات رسم --- */
 
 export function seeded(seed) {
@@ -156,14 +219,18 @@ export function tileCenter(x, y) {
 
 /* ---------------------------------------------------------------- بلاطات --- */
 
-function drawWater(ctx, cx, cy, pal, landNext, edge) {
+function drawWater(ctx, cx, cy, pal, landNext, edge, fluid) {
+  const fl = fluid || FLUIDS.river;
+  const w0 = fl.top ? fl.top[0] : pal.water[0];
+  const w1 = fl.top ? fl.top[1] : pal.water[1];
+  const wDeep = fl.deep || pal.waterDeep;
   const top = cy + 3;
 
   // جوانب المية لو على حرف الخريطة
   if (edge.frontLeft || edge.frontRight) {
     const g = ctx.createLinearGradient(cx, cy, cx, cy + 16);
-    g.addColorStop(0, pal.waterDeep);
-    g.addColorStop(1, shade(pal.waterDeep, -26));
+    g.addColorStop(0, wDeep);
+    g.addColorStop(1, shade(wDeep, -26));
     if (edge.frontLeft) {
       poly(ctx, [[cx - TW / 2, top], [cx, top + TH / 2], [cx, top + TH / 2 + THICK], [cx - TW / 2, top + THICK]], g);
     }
@@ -178,17 +245,26 @@ function drawWater(ctx, cx, cy, pal, landNext, edge) {
     flip ? cx - TW / 2 : cx + TW / 2, top - TH / 2,
     flip ? cx + TW / 2 : cx - TW / 2, top + TH / 2,
   );
-  g.addColorStop(0, shade(flip ? pal.water[0] : pal.water[1], tone));
-  g.addColorStop(1, shade(flip ? pal.water[1] : pal.water[0], tone));
+  g.addColorStop(0, shade(flip ? w0 : w1, tone));
+  g.addColorStop(1, shade(flip ? w1 : w0, tone));
   poly(ctx, diamond(cx, top), g);
 
-  ctx.strokeStyle = 'rgba(22, 60, 76, .05)';
+  // سايل سخن: وهج جوه البلاطة نفسها (نفس الرسم، حرارة زيادة)
+  if (fl.glow > 0) {
+    const rg = ctx.createRadialGradient(cx, top, 2, cx, top, TW * 0.5);
+    rg.addColorStop(0, `rgba(255, 226, 140, ${0.5 * fl.glow})`);
+    rg.addColorStop(0.55, `rgba(255, 150, 60, ${0.28 * fl.glow})`);
+    rg.addColorStop(1, 'rgba(255, 120, 40, 0)');
+    poly(ctx, diamond(cx, top), rg);
+  }
+
+  ctx.strokeStyle = fl.glow > 0 ? 'rgba(255, 170, 90, .18)' : 'rgba(22, 60, 76, .05)';
   ctx.lineWidth = 2;
   poly(ctx, diamond(cx, top));
   ctx.stroke();
 
-  if (landNext.up || landNext.left || landNext.right) {
-    ctx.strokeStyle = 'rgba(255, 255, 255, .42)';
+  if (fl.foam && (landNext.up || landNext.left || landNext.right)) {
+    ctx.strokeStyle = fl.foamColor;
     ctx.lineWidth = 3;
     ctx.lineCap = 'round';
     const e = 6;
@@ -917,8 +993,9 @@ export function mapBounds(width, height) {
  * يرسم الخريطة كلها مرة واحدة في كانفس مخزّن، ويرجّع مواضع الحاجات
  * المتحركة: طواحين، مراكب، مداخن، لمبات.
  */
-export function buildStatic(width, height, cells, preset) {
+export function buildStatic(width, height, cells, preset, fluid) {
   const pal = PRESETS[preset];
+  const fl = FLUIDS[fluid] || FLUIDS.river;
   const bounds = mapBounds(width, height);
   const canvas = document.createElement('canvas');
   const scale = Math.min(2, window.devicePixelRatio || 1);
@@ -965,6 +1042,7 @@ export function buildStatic(width, height, cells, preset) {
           ctx, cx, cy, pal,
           { up: solid(x, y - 1), left: solid(x - 1, y), right: solid(x + 1, y) },
           { frontLeft: false, frontRight: false },
+          fl,
         );
         drawBridge(ctx, cx, cy, pal, rand);
         continue;
@@ -977,6 +1055,7 @@ export function buildStatic(width, height, cells, preset) {
           ctx, cx, cy, pal,
           { up: solid(x, y - 1), left: solid(x - 1, y), right: solid(x + 1, y) },
           { frontLeft: !cells[y + 1] || !cells[y + 1][x], frontRight: !cells[y][x + 1] },
+          fl,
         );
         continue;
       }
