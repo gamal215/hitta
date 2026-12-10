@@ -2941,27 +2941,36 @@ export function drawBird(ctx, x, y, flap, bank = 0, scale = 1) {
 export function drawDragonfly(ctx, x, y, t, seed) {
   const px = x + Math.cos(t * 2.1 + seed * 1.7) * 4;
   const py = y + Math.sin(t * 3.3 + seed) * 1.8 - 6;
-  ctx.fillStyle = 'rgba(24, 46, 54, .12)';
+  ctx.fillStyle = 'rgba(18, 40, 48, .16)';
   ctx.beginPath();
-  ctx.ellipse(px + 1, y + 4, 2.8, 1.2, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = '#2f6d7a';
-  ctx.lineWidth = 1.2;
-  ctx.beginPath();
-  ctx.moveTo(px - 3.4, py + 0.4);
-  ctx.lineTo(px + 3, py - 0.4);
-  ctx.stroke();
-  ctx.fillStyle = '#1e4d59';
-  ctx.beginPath();
-  ctx.arc(px + 3.2, py - 0.6, 0.95, 0, Math.PI * 2);
+  ctx.ellipse(px + 1.2, y + 4, 3.4, 1.3, 0, 0, Math.PI * 2);
   ctx.fill();
   const flap = Math.abs(Math.sin(t * 24 + seed));
-  ctx.fillStyle = `rgba(236, 250, 255, ${0.28 + flap * 0.4})`;
+  // جناحين شفافين فاتحين — دول اللي بيلمعوا فوق المية
+  ctx.fillStyle = `rgba(252, 254, 255, ${0.5 + flap * 0.42})`;
   for (const sd of [-1, 1]) {
     ctx.beginPath();
-    ctx.ellipse(px - 0.6, py - 1.2 * sd, 3.4, 0.8 + flap * 0.55, -0.4 * sd, 0, Math.PI * 2);
+    ctx.ellipse(px - 0.4, py - 1.5 * sd, 4.3, 0.95 + flap * 0.7, -0.42 * sd, 0, Math.PI * 2);
     ctx.fill();
   }
+  ctx.strokeStyle = 'rgba(150, 205, 220, .5)';
+  ctx.lineWidth = 0.5;
+  for (const sd of [-1, 1]) {
+    ctx.beginPath();
+    ctx.ellipse(px - 0.4, py - 1.5 * sd, 4.3, 0.95 + flap * 0.7, -0.42 * sd, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  // جسم غامق رفيع وذيل مدبّب
+  ctx.strokeStyle = '#14323c';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(px - 4.6, py + 0.6);
+  ctx.lineTo(px + 3.2, py - 0.5);
+  ctx.stroke();
+  ctx.fillStyle = '#0e2630';
+  ctx.beginPath();
+  ctx.arc(px + 3.5, py - 0.7, 1.15, 0, Math.PI * 2);
+  ctx.fill();
 }
 
 /** فراشة فوق الزرع: جناحين بيتفتحوا ويقفلوا، وطيران متعرّج. */
