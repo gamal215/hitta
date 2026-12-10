@@ -271,22 +271,32 @@ function nextAnimalStep(animal) {
 
 function updateLife(dt) {
   for (const animal of state.animals) {
+    if (animal.v === undefined) animal.v = 0;
+    if (animal.graze === undefined) animal.graze = 0;
     const dx = animal.tx - animal.fx;
     const dy = animal.ty - animal.fy;
     const dist = Math.hypot(dx, dy);
     if (dist < 0.03) {
       animal.fx = animal.tx;
       animal.fy = animal.ty;
+      animal.v = 0;
+      animal.gait = 0;
+      // بيرفع راسه من الأرض قبل ما يتحرك تاني
+      animal.graze = Math.min(1, animal.graze + dt * 2.2);
       animal.wait -= dt;
       if (animal.wait <= 0) {
         animal.wait = 1.4 + Math.random() * 4.5;
         if (!nextAnimalStep(animal)) animal.wait = 4;
       }
     } else {
-      const step = Math.min(dist, animal.speed * dt);
+      const want = Math.min(animal.speed, animal.speed * (dist / 0.4) + 0.05);
+      animal.v += (want - animal.v) * Math.min(1, dt * 4);
+      const step = Math.min(dist, animal.v * dt);
       animal.fx += (dx / dist) * step;
       animal.fy += (dy / dist) * step;
-      animal.phase += dt * 7;
+      animal.gait = animal.v / animal.speed;
+      animal.graze = Math.max(0, animal.graze - dt * 3);
+      animal.phase += dt * 7 * (0.3 + 0.7 * animal.gait);
     }
   }
 
@@ -802,7 +812,7 @@ function render() {
   // حياة القرية: حيوانات ومراكب
   for (const animal of state.animals) {
     const { cx, cy } = art.tileCenter(animal.fx, animal.fy);
-    art.drawAnimal(ctx, cx + dx, cy + 4 + dy, animal.kind, animal.phase);
+    art.drawAnimal(ctx, cx + dx, cy + 4 + dy, animal.kind, animal.phase, animal.gait ?? 1, animal.graze ?? 0);
   }
 
   if (fluid.boats) {
@@ -810,7 +820,13 @@ function render() {
       const { cx, cy } = art.tileCenter(boat.fx, boat.fy);
       const bx = cx + dx;
       const by = cy + 6 + dy;
-      art.drawWake(ctx, bx - boat.dx * 10, by + 2, boat.dx || 1, boat.phase);
+      const ahead = art.tileCenter(boat.fx + boat.dx, boat.fy + boat.dy);
+      let vx = ahead.cx - cx;
+      let vy = ahead.cy - cy;
+      const vl = Math.hypot(vx, vy) || 1;
+      vx /= vl;
+      vy /= vl;
+      art.drawWake(ctx, bx - vx * 11, by - vy * 7 + 1, vx, vy, boat.phase);
       art.drawBoat(ctx, bx, by, boat.bob);
     }
   }

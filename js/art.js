@@ -1726,8 +1726,11 @@ export function drawGlow(ctx, x, y, r, alpha) {
   ctx.fill();
 }
 
-export function drawAnimal(ctx, x, y, kind, phase) {
-  const bob = Math.sin(phase) * 0.6;
+export function drawAnimal(ctx, x, y, kind, phase, gait = 1, graze = 0) {
+  const g = 0.35 + Math.min(1, gait) * 0.65;
+  const swing = Math.sin(phase) * 1.8 * g;
+  const bob = Math.sin(phase) * 0.6 * g;
+  const drop = graze * 3.4;
   ctx.save();
   ctx.translate(x, y + bob);
   ctx.scale(1.3, 1.3);
@@ -1742,37 +1745,55 @@ export function drawAnimal(ctx, x, y, kind, phase) {
     ctx.ellipse(0, -4, 8, 5, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.beginPath();
-    ctx.arc(7.4, -6.4, 2.8, 0, Math.PI * 2);
+    ctx.arc(7.4, -6.4 + drop, 2.8, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = '#4b4239';
     ctx.lineWidth = 1.3;
     ctx.beginPath();
-    ctx.moveTo(7, -9);
-    ctx.quadraticCurveTo(10.5, -11, 11.5, -8.4);
+    ctx.moveTo(7, -9 + drop);
+    ctx.quadraticCurveTo(10.5, -11 + drop, 11.5, -8.4 + drop);
     ctx.stroke();
-    ctx.fillStyle = '#3a332c';
-    for (const lx of [-4.5, -1.5, 2.5, 5]) ctx.fillRect(lx, -1, 1.8, 4);
+    ctx.strokeStyle = '#3a332c';
+    ctx.lineWidth = 1.7;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-4.5, -1); ctx.lineTo(-4.5 + swing, 3);
+    ctx.moveTo(-1.5, -1); ctx.lineTo(-1.5 - swing, 3);
+    ctx.moveTo(2.5, -1); ctx.lineTo(2.5 + swing, 3);
+    ctx.moveTo(5, -1); ctx.lineTo(5 - swing, 3);
+    ctx.stroke();
   } else if (kind === 'goat') {
     ctx.fillStyle = '#e8ddc8';
     ctx.beginPath();
     ctx.ellipse(0, -3.4, 4.4, 2.8, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.beginPath();
-    ctx.arc(4, -5.6, 1.9, 0, Math.PI * 2);
+    ctx.arc(4, -5.6 + drop, 1.9, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#5b4a34';
-    for (const lx of [-2.4, 1.6]) ctx.fillRect(lx, -1.2, 1.2, 3);
+    ctx.strokeStyle = '#5b4a34';
+    ctx.lineWidth = 1.3;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-2.4, -1.2); ctx.lineTo(-2.4 + swing, 1.8);
+    ctx.moveTo(1.6, -1.2); ctx.lineTo(1.6 - swing, 1.8);
+    ctx.stroke();
   } else if (kind === 'donkey') {
     ctx.fillStyle = '#8b7a63';
     ctx.beginPath();
     ctx.ellipse(0, -4.4, 6, 3.6, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.beginPath();
-    ctx.arc(5.6, -7, 2.1, 0, Math.PI * 2);
+    ctx.arc(5.6, -7 + drop, 2.1, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#6f6049';
-    ctx.fillRect(5.2, -10.4, 1.2, 3);
-    for (const lx of [-3.6, 2.6]) ctx.fillRect(lx, -1.4, 1.4, 3.6);
+    ctx.fillRect(5.2, -10.4 + drop, 1.2, 3);
+    ctx.strokeStyle = '#6f6049';
+    ctx.lineWidth = 1.4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-3.6, -1.4); ctx.lineTo(-3.6 + swing, 2.2);
+    ctx.moveTo(2.6, -1.4); ctx.lineTo(2.6 - swing, 2.2);
+    ctx.stroke();
   } else {
     // قطة
     ctx.fillStyle = '#c98f63';
@@ -1792,14 +1813,20 @@ export function drawAnimal(ctx, x, y, kind, phase) {
   ctx.restore();
 }
 
-export function drawWake(ctx, x, y, dir, phase) {
-  ctx.strokeStyle = `rgba(255, 255, 255, ${0.18 + Math.sin(phase) * 0.06})`;
-  ctx.lineWidth = 1.3;
+export function drawWake(ctx, x, y, vx, vy, phase) {
+  const ang = Math.atan2(vy, vx);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(ang);
+  ctx.lineCap = 'round';
   for (let i = 1; i <= 3; i++) {
+    ctx.strokeStyle = `rgba(255, 255, 255, ${0.2 - i * 0.045 + Math.sin(phase - i * 0.8) * 0.05})`;
+    ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.ellipse(x - dir * i * 8, y + i * 1.4, 7 - i * 1.4, 2.2 - i * 0.4, 0, 0, Math.PI * 2);
+    ctx.ellipse(-i * 6.5, 0, 5.5 - i * 1.1, 2 - i * 0.4, 0, Math.PI * 0.12, Math.PI * 0.88);
     ctx.stroke();
   }
+  ctx.restore();
 }
 
 export function drawWind(ctx, x, y, len, alpha) {
