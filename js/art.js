@@ -359,7 +359,7 @@ function drawLand(ctx, cx, cy, kind, pal, rand, exposed) {
     t: pal.soil,
     f: pal.field,
     r: pal.road,
-    h: pal.sand,
+    h: [shade(pal.soil[0], 10), pal.soil[1]],
     p: pal.field,
     palms: pal.field,
     grove: pal.field,
@@ -405,7 +405,8 @@ function drawLand(ctx, cx, cy, kind, pal, rand, exposed) {
     }
   }
 
-  const tone = Math.sin(cx * 0.004) * 7 + Math.cos(cy * 0.005) * 6;
+  const inField = kind === 'f' || kind === 'p' || kind === 'palms' || kind === 'grove';
+  const tone = (Math.sin(cx * 0.004) * 7 + Math.cos(cy * 0.005) * 6) * (inField ? 0.22 : 0.55);
   poly(ctx, diamond(cx, cy), shade(colors[0], tone));
 
   ctx.save();
@@ -414,32 +415,47 @@ function drawLand(ctx, cx, cy, kind, pal, rand, exposed) {
   ctx.clip();
 
   if (kind === 'f' || kind === 'p' || kind === 'palms' || kind === 'grove') {
-    // خطوط الزرع ماشية مع اتجاه البلاطة
-    for (const k of [0.14, 0.38, 0.62, 0.86]) {
-      const [x1, y1] = uv(cx, cy, 0, k);
-      const [x2, y2] = uv(cx, cy, 1, k);
-      ctx.strokeStyle = shade(colors[1], -30);
-      ctx.lineWidth = 3;
+    // سطور الزرع: كل أرض ليها عدد سطور وسمك واتجاه مختلف، والسطر بيكمّل
+    // عبر البلاطة — بس الاتجاه والمسافات بيتغيروا ببطء مع المكان، فالأرض
+    // بتبان قطعة مرسومة مش باركود ممتد على الخريطة كلها.
+    ctx.lineCap = 'round';
+    const nz = Math.sin(cx * 0.0093 + 1.7) * Math.cos(cy * 0.0115 - 0.6);
+    const flip = Math.sin(cx * 0.0061 - cy * 0.0043 + 0.9) > 0;
+    const P = (u, v) => (flip ? uv(cx, cy, v, u) : uv(cx, cy, u, v));
+    const rows = 3 + Math.round((nz + 1) * 0.85);
+    const gap = 1 / (rows + 1);
+    const drift = Math.sin(cx * 0.0021 + cy * 0.0017) * 0.03;
+    for (let r = 0; r < rows; r++) {
+      const k = gap * (r + 1) + drift * (r - (rows - 1) / 2);
+      const [x1, y1] = P(-0.06, k);
+      const [xm, ym] = P(0.5, k + drift * 0.5);
+      const [x2, y2] = P(1.06, k);
+      ctx.strokeStyle = shade(colors[1], -18 - (nz + 1) * 7);
+      ctx.lineWidth = 2.3 + (nz + 1) * 0.8;
       ctx.beginPath();
       ctx.moveTo(x1, y1);
-      ctx.lineTo(x2, y2);
+      ctx.quadraticCurveTo(xm, ym, x2, y2);
       ctx.stroke();
-      ctx.strokeStyle = shade(colors[0], 26);
-      ctx.lineWidth = 1.4;
+      // لمعة رفيعة فوق السطر بمسافة مش ثابتة
+      const lift = 1.1 + Math.abs(nz) * 1.2;
+      ctx.strokeStyle = shade(colors[0], 16 + (nz + 1) * 8);
+      ctx.lineWidth = 1.1;
       ctx.beginPath();
-      ctx.moveTo(x1, y1 - 1.6);
-      ctx.lineTo(x2, y2 - 1.6);
+      ctx.moveTo(x1 + 1, y1 - lift);
+      ctx.quadraticCurveTo(xm + 1, ym - lift, x2 - 1, y2 - lift);
       ctx.stroke();
-    }
-    // سنابل
-    ctx.strokeStyle = shade(colors[0], 18);
-    ctx.lineWidth = 1.2;
-    for (let i = 0; i < 14; i++) {
-      const [x, y] = uv(cx, cy, 0.08 + rand() * 0.84, 0.08 + rand() * 0.84);
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.lineTo(x + 1.4, y - 3.4 - rand() * 2);
-      ctx.stroke();
+      // سنابل قليلة على السطر نفسه
+      const stalks = 2 + Math.floor(rand() * 3);
+      for (let i = 0; i < stalks; i++) {
+        const t2 = 0.06 + rand() * 0.88;
+        const [sx, sy] = P(t2, k + drift * (t2 - 0.5) * 0.5);
+        ctx.strokeStyle = shade(colors[0], 10 + rand() * 16);
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx + (rand() - 0.5) * 1.8, sy - 2.2 - rand() * 2.2);
+        ctx.stroke();
+      }
     }
   } else if (kind === 'r') {
     // الطريق: تراب مدكوك، أغمق شوية من الرمل
@@ -566,18 +582,40 @@ function walls(ctx, cx, cy, hw, height, pal, colors) {
 
   const gl = ctx.createLinearGradient(cx - hw, top, cx, cy);
   gl.addColorStop(0, wallA);
-  gl.addColorStop(1, shade(wallA, -34));
+  gl.addColorStop(1, shade(wallA, -40));
   poly(ctx, [[cx - hw, top], [cx, top + hh], [cx, cy + hh], [cx - hw, cy]], gl);
 
   const gr = ctx.createLinearGradient(cx, top, cx + hw, cy);
-  gr.addColorStop(0, shade(wallB, -16));
-  gr.addColorStop(1, shade(wallB, -46));
+  gr.addColorStop(0, shade(wallB, -22));
+  gr.addColorStop(1, shade(wallB, -56));
   poly(ctx, [[cx, top + hh], [cx + hw, top], [cx + hw, cy], [cx, cy + hh]], gr);
+
+  // ظل الطنف: شريط غامق تحت حرف السطح — بيثبّت البيت على الأرض
+  ctx.strokeStyle = 'rgba(62, 40, 20, .24)';
+  ctx.lineWidth = 3.6;
+  ctx.beginPath();
+  ctx.moveTo(cx - hw, top);
+  ctx.lineTo(cx, top + hh);
+  ctx.lineTo(cx + hw, top);
+  ctx.stroke();
 
   // خط حبر على حواف الحيطة، وحرف رأسي واضح في النص — ده اللي بيخلّي
   // البيت يبان مبني مش بقعة لون.
   const leftWall = [[cx - hw, top], [cx, top + hh], [cx, cy + hh], [cx - hw, cy]];
   const rightWall = [[cx, top + hh], [cx + hw, top], [cx + hw, cy], [cx, cy + hh]];
+
+  // تعتيق عند قاع الحيطة: الغبار بيراكم على الأرضية فبيغمّقها
+  const dustL = ctx.createLinearGradient(0, top, 0, cy + hh);
+  dustL.addColorStop(0.4, 'rgba(122, 86, 48, 0)');
+  dustL.addColorStop(1, 'rgba(122, 86, 48, .15)');
+  ctx.fillStyle = dustL;
+  poly(ctx, leftWall);
+  const dustR = ctx.createLinearGradient(0, top, 0, cy + hh);
+  dustR.addColorStop(0.4, 'rgba(96, 64, 34, 0)');
+  dustR.addColorStop(1, 'rgba(96, 64, 34, .18)');
+  ctx.fillStyle = dustR;
+  poly(ctx, rightWall);
+
   ctx.strokeStyle = 'rgba(58, 38, 20, .42)';
   ctx.lineWidth = 1.25;
   poly(ctx, leftWall);
@@ -626,9 +664,46 @@ function roofPlate(ctx, cx, cy, hw, pal, rim = true) {
   const hh = hw / 2;
   const pts = [[cx, cy - hh], [cx + hw, cy], [cx, cy + hh], [cx - hw, cy]];
   const g = ctx.createLinearGradient(cx, cy - hh, cx, cy + hh);
-  g.addColorStop(0, shade(pal.roof, 32));
-  g.addColorStop(1, shade(pal.roof, 6));
+  g.addColorStop(0, shade(pal.roof, 22));
+  g.addColorStop(1, shade(pal.roof, -8));
   poly(ctx, pts, g);
+
+  // قضبان السطح: خطوط موازية لحرف السطح، مقطوعة جوه البلاطة — السطح
+  // بيبان مرصوف مش بقعة سادة.
+  const rr = seeded(Math.round((cx + 400) * 53 + (cy + 400) * 29));
+  ctx.save();
+  poly(ctx, pts);
+  ctx.clip();
+  const lerpPt = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+  if (rr() > 0.3) {
+    const alt = rr() > 0.62;
+    const bars = 2 + Math.floor(rr() * 2);
+    for (let i = 1; i <= bars; i++) {
+      const k = i / (bars + 1) + (rr() - 0.5) * 0.1;
+      const a = alt ? lerpPt(pts[3], pts[2], k) : lerpPt(pts[0], pts[3], k);
+      const b = alt ? lerpPt(pts[0], pts[1], k) : lerpPt(pts[1], pts[2], k);
+      const inset = 0.05 + rr() * 0.14;
+      const p1 = lerpPt(a, b, inset);
+      const p2 = lerpPt(a, b, 1 - inset);
+      ctx.strokeStyle = `rgba(104, 76, 46, ${0.10 + rr() * 0.08})`;
+      ctx.lineWidth = 0.8 + rr() * 0.6;
+      ctx.beginPath();
+      ctx.moveTo(p1[0], p1[1]);
+      ctx.lineTo(p2[0], p2[1]);
+      ctx.stroke();
+    }
+  }
+  // بقع وضربات فرشاة على السطح
+  for (let i = 0; i < 3; i++) {
+    const px = cx + (rr() - 0.5) * hw * 1.1;
+    const py = cy + (rr() - 0.5) * hh * 0.85;
+    ctx.fillStyle = rr() > 0.5 ? 'rgba(120, 92, 58, .13)' : 'rgba(255, 250, 232, .16)';
+    ctx.beginPath();
+    ctx.ellipse(px, py, 1.8 + rr() * 2.6, 1 + rr() * 1.4, rr() * 2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
   if (rim) {
     // حافة السطح: حبر غامق، ومعاه خط نور رفيع على الضلع اللي ناحية الشمس
     ctx.strokeStyle = 'rgba(52, 34, 18, .5)';
@@ -679,20 +754,36 @@ function doorRight(ctx, cx, cy, hw, ox, oy, w, h, lit) {
 
 function drawHouse(ctx, cx, cy, pal, rand, kind) {
   const lit = pal.night || pal.lamp > 0.3;
-  const tall = false;
+  const tall = rand() > 0.62;
   const hw = 17;
   const lower = 22 + rand() * 9;
-  const upper = 13;
+  const upper = 10 + rand() * 3.5;
   const whitewash = rand() > 0.6;
   const colors = {
     wallA: whitewash ? shade(pal.wall[0], 28) : pal.wall[0],
     wallB: whitewash ? shade(pal.wall[1], 22) : pal.wall[1],
   };
 
-  // ساحة البيت
-  ctx.fillStyle = 'rgba(255, 248, 232, .16)';
+  // ساحة البيت: غسلة فاتحة بتخفّ على الأطراف، عشان الساحة تبان حوالين
+  // البيت مش بلاطة مربعة لازقة تحتيه.
+  const cg = ctx.createRadialGradient(cx, cy + 2, 2, cx, cy + 2, hw + 11);
+  cg.addColorStop(0, 'rgba(255, 246, 224, .30)');
+  cg.addColorStop(0.62, 'rgba(255, 246, 224, .16)');
+  cg.addColorStop(1, 'rgba(255, 246, 224, 0)');
+  ctx.fillStyle = cg;
   ctx.beginPath();
-  ctx.ellipse(cx, cy + 3, hw + 9, (hw + 9) / 2, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx, cy + 2, hw + 11, (hw + 11) / 2.1, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // ظل التلامس: البيت قاعد على الأرض مش لازق فيها. الهالة الفاتحة اللي
+  // كانت هنا هي اللي كانت بتخلّيه يبان ملزوق sticker.
+  ctx.fillStyle = 'rgba(58, 38, 20, .09)';
+  ctx.beginPath();
+  ctx.ellipse(cx + 2, cy + 4, hw + 6, (hw + 6) / 2.4, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(48, 30, 14, .13)';
+  ctx.beginPath();
+  ctx.ellipse(cx + 1, cy + 2, hw - 2, (hw - 2) / 2.6, 0, 0, Math.PI * 2);
   ctx.fill();
 
   // الدور الأرضي
@@ -719,6 +810,44 @@ function drawHouse(ctx, cx, cy, pal, rand, kind) {
 
   // السطح
   roofPlate(ctx, topCx, topY, topHw - 1.2, pal);
+
+  // حاجات على السطح بتفرّق البيوت عن بعضها: أوضة صغيرة أو سور قصير.
+  const rs = seeded(Math.round((cx + 300) * 71 + (cy + 300) * 13));
+  const roofKind = rs();
+  if (roofKind > 0.72) {
+    const rx = topCx - 3;
+    const ry = topY - 3;
+    isoBox(ctx, rx, ry, 5.4, 6.4, pal, { wallA: shade(colors.wallA, -6), wallB: shade(colors.wallB, -4) });
+    ctx.strokeStyle = 'rgba(52, 34, 18, .45)';
+    ctx.lineWidth = 1;
+    poly(ctx, [[rx, ry - 3.6], [rx + 5.4, ry], [rx, ry + 3.6], [rx - 5.4, ry]]);
+    ctx.stroke();
+  } else if (roofKind > 0.44) {
+    // سور قصير على حرف السطح البعيد
+    const hh2 = (topHw - 1.2) / 2;
+    const w = 2.6;
+    ctx.fillStyle = shade(colors.wallA, 6);
+    poly(ctx, [
+      [topCx - topHw + 1.2, topY - w],
+      [topCx, topY - hh2 - w],
+      [topCx, topY - hh2],
+      [topCx - topHw + 1.2, topY],
+    ]);
+    ctx.fillStyle = shade(colors.wallB, -6);
+    poly(ctx, [
+      [topCx, topY - hh2 - w],
+      [topCx + topHw - 1.2, topY - w],
+      [topCx + topHw - 1.2, topY],
+      [topCx, topY - hh2],
+    ]);
+    ctx.strokeStyle = 'rgba(56, 36, 20, .4)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(topCx - topHw + 1.2, topY - w);
+    ctx.lineTo(topCx, topY - hh2 - w);
+    ctx.lineTo(topCx + topHw - 1.2, topY - w);
+    ctx.stroke();
+  }
 
   // قلال وسلم وهدوم على السطح
   ctx.fillStyle = '#c98a4e';
@@ -758,7 +887,7 @@ function drawHouse(ctx, cx, cy, pal, rand, kind) {
     // مظلة فوق الباب
     const ay = cy - 11;
     for (let i = 0; i < 4; i++) {
-      ctx.fillStyle = i % 2 ? '#f8f1df' : '#c2543a';
+      ctx.fillStyle = i % 2 ? '#f2e8d2' : '#b5613f';
       ctx.beginPath();
       ctx.moveTo(cx + 3 + i * 3.2, ay - i * 1.6);
       ctx.lineTo(cx + 3 + (i + 1) * 3.2, ay - (i + 1) * 1.6);
@@ -843,8 +972,8 @@ function drawHouse(ctx, cx, cy, pal, rand, kind) {
   if (kind === 'market') {
     // مظلة مخططة وسناديق خضار
     const ay = cy - 13;
-    for (let i = 0; i < 6; i++) {
-      ctx.fillStyle = i % 2 ? '#f8f1df' : '#b8452f';
+    for (let i = 0; i < 5; i++) {
+      ctx.fillStyle = i % 2 ? '#f2e8d2' : '#a8523c';
       ctx.beginPath();
       ctx.moveTo(cx + 1 + i * 4.4, ay - i * 2.1);
       ctx.lineTo(cx + 1 + (i + 1) * 4.4, ay - (i + 1) * 2.1);
@@ -1250,17 +1379,20 @@ export function buildStatic(width, height, cells, preset, fluid) {
       ctx.moveTo(ax, ay);
       ctx.quadraticCurveTo((ax + bx) / 2, (ay + by) / 2 + 3, bx, by);
       ctx.stroke();
-      const cloths = ['#efe8d8', '#c96b4e', '#5b83a6', '#e3c86a'];
-      for (let i = 1; i <= 3; i++) {
-        const t = i / 4;
+      const cloths = ['#e9dfc9', '#b8785c', '#7d93a6', '#d3bd82'];
+      const count = 2 + Math.floor(rr() * 2);
+      for (let i = 1; i <= count; i++) {
+        const t = (i + rr() * 0.35) / (count + 0.6);
         const px = ax + (bx - ax) * t;
         const py = ay + (by - ay) * t + 2;
+        const wHalf = 1.5 + rr() * 1.2;
+        const drop = 4 + rr() * 3.4;
         ctx.fillStyle = cloths[Math.floor(rr() * cloths.length)];
         ctx.beginPath();
-        ctx.moveTo(px - 2.4, py);
-        ctx.lineTo(px + 2.4, py);
-        ctx.lineTo(px + 2.2, py + 5.5 + rr() * 2);
-        ctx.lineTo(px - 2.2, py + 5.5 + rr() * 2);
+        ctx.moveTo(px - wHalf, py);
+        ctx.quadraticCurveTo(px, py + 0.8, px + wHalf, py + rr() * 0.6);
+        ctx.lineTo(px + wHalf * 0.72, py + drop);
+        ctx.quadraticCurveTo(px, py + drop + 1.4, px - wHalf * 0.78, py + drop - 0.6);
         ctx.closePath();
         ctx.fill();
       }
