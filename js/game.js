@@ -684,7 +684,7 @@ function update(dt) {
   for (const chimney of statics.movers.chimneys) {
     if (!chimney.next || state.t > chimney.next) {
       chimney.next = state.t + 1.6 + Math.random() * 2.4;
-      state.puffs.push({ x: chimney.x, y: chimney.y, life: 0, drift: (Math.random() - 0.5) * 8 });
+      state.puffs.push({ x: chimney.x, y: chimney.y, life: 0, drift: ((state.gust || 0.5) - 0.45) * 13 + (Math.random() - 0.5) * 4 });
     }
   }
   state.puffs = state.puffs.filter((puff) => {
@@ -718,6 +718,12 @@ function render() {
   const dx = -b.minX;
   const dy = -b.minY;
   ctx.drawImage(statics.canvas, 0, 0, b.w, b.h);
+
+  // بوص الشط بيتمايل مع نفس النسيم (مواضعه في مساحة الخريطة المخزّنة)
+  const gustNow = state.gust || 0.5;
+  for (const reed of statics.movers.reeds || []) {
+    art.drawReedBlade(ctx, reed, art.PRESETS[state.preset], state.t, gustNow);
+  }
 
   // خوص النخل بيتمايل
   const palNow = art.PRESETS[state.preset];
@@ -835,7 +841,7 @@ function render() {
     const { cx, cy } = art.tileCenter(walker.fx, walker.fy);
     const ahead = art.tileCenter(walker.fx + (walker.tx - walker.fx) * 0.4, walker.fy + (walker.ty - walker.fy) * 0.4);
     const dir = ahead.cx >= cx - 0.2 ? 1 : -1;
-    if (walker.cart) art.drawDonkeyCart(ctx, cx + dx, cy + 1 + dy, walker.phase, dir, walker.coat);
+    if (walker.cart) art.drawDonkeyCart(ctx, cx + dx, cy + 1 + dy, walker.phase, dir, walker.coat, walker.gait ?? 1);
     else art.drawWalker(ctx, cx + dx, cy - 2 + dy, walker.phase, walker.coat, dir, walker.gait ?? 1);
   }
 
