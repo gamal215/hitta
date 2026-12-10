@@ -530,7 +530,26 @@ function drawLand(ctx, cx, cy, kind, pal, rand, exposed) {
     const nz = Math.sin(cx * 0.0093 + 1.7) * Math.cos(cy * 0.0115 - 0.6);
     const flip = Math.sin(cx * 0.0061 - cy * 0.0043 + 0.9) > 0;
     const P = (u, v) => (flip ? uv(cx, cy, v, u) : uv(cx, cy, u, v));
-    const rows = 3 + Math.round((nz + 1) * 0.85);
+    // الأرض مش كلها زرع واحد: قطعة قمح مستوي، وقطعة لسه محصودة، والباقي أخضر.
+    // النوع بيتحدد من مكان البلاطة، فالقطعة تفضل بنفس المحصول على الخريطة.
+    // القطعة بتتقسم لمربعات كبيرة (حوالي تلات بلاطات) عشان المحصول يطلع
+    // حقل ورا حقل، مش بلاطة بلاطة زي رقعة شطرنج.
+    const bxk = Math.floor(cx / (TW * 2.4));
+    const byk = Math.floor(cy / (TH * 2.4));
+    const ck = Math.abs(Math.sin(bxk * 1.7 + byk * 2.9 + 0.6));
+    const crop = ck < 0.3 ? 'ripe' : ck < 0.42 ? 'cut' : 'green';
+    const dark = hexToHsl(pal.field[1])[2] < 0.3;
+    const rowA = crop === 'ripe' ? (dark ? '#6b5730' : '#dcbb6a') : crop === 'cut' ? (dark ? '#6d6144' : '#e2d2a6') : colors[0];
+    const rowB = crop === 'ripe' ? (dark ? '#4f3f20' : '#b8933f') : crop === 'cut' ? (dark ? '#54492f' : '#c2ae7d') : colors[1];
+    // لون الأرضية نفسها بيتبع المحصول: القمح بيصفّر البلاطة، والمحصود
+    // بيرجّعها تراب، عشان القطعة تبان من بعيد مش بس من السطور.
+    if (crop !== 'green') {
+      const fill = crop === 'ripe'
+        ? (dark ? '#4b4123' : '#d8b96f')
+        : (dark ? '#41381f' : shade(pal.soil[0], -7));
+      poly(ctx, diamond(cx, cy), fill);
+    }
+    const rows = crop === 'cut' ? 2 : 3 + Math.round((nz + 1) * 0.85);
     const gap = 1 / (rows + 1);
     const drift = Math.sin(cx * 0.0021 + cy * 0.0017) * 0.03;
     for (let r = 0; r < rows; r++) {
@@ -538,30 +557,63 @@ function drawLand(ctx, cx, cy, kind, pal, rand, exposed) {
       const [x1, y1] = P(-0.06, k);
       const [xm, ym] = P(0.5, k + drift * 0.5);
       const [x2, y2] = P(1.06, k);
-      ctx.strokeStyle = shade(colors[1], -18 - (nz + 1) * 7);
-      ctx.lineWidth = 2.3 + (nz + 1) * 0.8;
+      ctx.strokeStyle = crop === 'cut' ? shade(rowB, 14) : shade(rowB, -18 - (nz + 1) * 7);
+      ctx.lineWidth = crop === 'cut' ? 1.5 : 2.3 + (nz + 1) * 0.8;
       ctx.beginPath();
       ctx.moveTo(x1, y1);
       ctx.quadraticCurveTo(xm, ym, x2, y2);
       ctx.stroke();
       // لمعة رفيعة فوق السطر بمسافة مش ثابتة
       const lift = 1.1 + Math.abs(nz) * 1.2;
-      ctx.strokeStyle = shade(colors[0], 16 + (nz + 1) * 8);
-      ctx.lineWidth = 1.1;
+      ctx.strokeStyle = shade(rowA, 16 + (nz + 1) * 8);
+      ctx.lineWidth = crop === 'cut' ? 0.9 : 1.1;
       ctx.beginPath();
       ctx.moveTo(x1 + 1, y1 - lift);
       ctx.quadraticCurveTo(xm + 1, ym - lift, x2 - 1, y2 - lift);
       ctx.stroke();
-      // سنابل قليلة على السطر نفسه
-      const stalks = 2 + Math.floor(rand() * 3);
+      // سنابل على السطر نفسه: في القمح بتبقى أسمك ولها راس، وفي المحصود
+      // بتبقى قش قصير واقف، وفي الأخضر سترات رفيعة.
+      const stalks = crop === 'ripe' ? 3 + Math.floor(rand() * 3) : crop === 'cut' ? 3 + Math.floor(rand() * 3) : 2 + Math.floor(rand() * 3);
       for (let i = 0; i < stalks; i++) {
         const t2 = 0.06 + rand() * 0.88;
         const [sx, sy] = P(t2, k + drift * (t2 - 0.5) * 0.5);
-        ctx.strokeStyle = shade(colors[0], 10 + rand() * 16);
-        ctx.lineWidth = 1.1;
+        ctx.strokeStyle = shade(rowA, crop === 'cut' ? 18 : 10 + rand() * 16);
+        ctx.lineWidth = crop === 'cut' ? 1 : 1.1;
+        if (crop === 'cut') {
+          // قش قصير مايل
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.lineTo(sx + (rand() - 0.5) * 2.2, sy - 1.3 - rand() * 1.1);
+          ctx.stroke();
+          continue;
+        }
+        const hgt = crop === 'ripe' ? 3.1 + rand() * 2.4 : 2.2 + rand() * 2.2;
         ctx.beginPath();
         ctx.moveTo(sx, sy);
-        ctx.lineTo(sx + (rand() - 0.5) * 1.8, sy - 2.2 - rand() * 2.2);
+        ctx.lineTo(sx + (rand() - 0.5) * 1.8, sy - hgt);
+        ctx.stroke();
+        if (crop === 'ripe') {
+          // راس السنبلة
+          ctx.fillStyle = shade(rowA, 24);
+          ctx.beginPath();
+          ctx.ellipse(sx + (rand() - 0.5) * 1.6, sy - hgt - 0.7, 0.75, 1.5, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+    // حزم قش واقفة في أرض لسه محصودة
+    if (crop === 'cut') {
+      for (let b = 0; b < 2; b++) {
+        const [bx, by] = P(0.22 + rand() * 0.56, 0.2 + rand() * 0.6);
+        ctx.fillStyle = shade(rowB, 26);
+        ctx.beginPath();
+        ctx.ellipse(bx, by - 1.4, 2.1, 1.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = shade(rowB, 4);
+        ctx.lineWidth = 0.9;
+        ctx.beginPath();
+        ctx.moveTo(bx - 1.4, by - 2.6);
+        ctx.lineTo(bx + 1.4, by - 2.6);
         ctx.stroke();
       }
     }
@@ -1310,6 +1362,84 @@ function drawHouse(ctx, cx, cy, pal, rand, kind) {
     ctx.lineTo(cx, ty - 20);
     ctx.stroke();
     return { lamps: lit ? [{ x: cx, y: ty - 6, r: 12 }] : [] };
+  }
+
+  // حاجات في ساحة البيت: مصطبة، أو قلال مية جنب الباب، أو حزمة خوص مسندة
+  // على الحيطة. البيت من غير ساحة بيفضل علبة واقفة على الأرض.
+  const ys = seeded(Math.round((cx + 400) * 37 + (cy + 400) * 91));
+  const yk = ys();
+  const ground = (gx, gy, rx, ry) => {
+    ctx.fillStyle = 'rgba(58, 38, 20, .17)';
+    ctx.beginPath();
+    ctx.ellipse(gx + 1, gy + 0.5, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  if (yk < 0.36) {
+    // مصطبة طين قدام البيت، وعليها سجادة صغيرة
+    const bx = cx - 10;
+    const by = cy + 9;
+    ground(bx, by + 1, 8.5, 3.4);
+    const bb = isoBox(ctx, bx, by, 7.2, 4.2, pal, { wallA: shade(pal.soil[0], 22), wallB: shade(pal.soil[0], 6) });
+    ctx.fillStyle = 'rgba(150, 88, 58, .62)';
+    poly(ctx, [[bx - 5.6, by - 4.2], [bx, by - 1.1], [bx + 5.6, by - 4.2], [bx, by - 7.3]]);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(240, 214, 178, .5)';
+    ctx.lineWidth = 0.7;
+    ctx.beginPath();
+    ctx.moveTo(bx - 2.4, by - 3.4);
+    ctx.lineTo(bx + 2.4, by - 5.8);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(60, 38, 20, .28)';
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.moveTo(bx - 7.2, by + 4.2);
+    ctx.lineTo(bx, by + 7.8);
+    ctx.lineTo(bx + 7.2, by + 4.2);
+    ctx.stroke();
+  } else if (yk < 0.68) {
+    // قلال المية: فخار بلون الطين، واحدة كبيرة وواحدة صغيرة جانبها
+    for (const [jx, jy, r] of [[cx + 13, cy + 10, 4.1], [cx + 18.4, cy + 12.6, 3]]) {
+      ground(jx, jy + 0.4, r * 1.25, r * 0.5);
+      ctx.fillStyle = '#b26a37';
+      ctx.beginPath();
+      ctx.ellipse(jx, jy - r * 0.95, r, r * 1.08, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255, 234, 204, .45)';
+      ctx.beginPath();
+      ctx.ellipse(jx - r * 0.34, jy - r * 1.3, r * 0.3, r * 0.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#7a4523';
+      ctx.beginPath();
+      ctx.ellipse(jx, jy - r * 1.9, r * 0.4, r * 0.26, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(96, 54, 26, .35)';
+      ctx.lineWidth = 0.6;
+      ctx.beginPath();
+      ctx.ellipse(jx, jy - r * 0.35, r * 0.92, r * 0.4, 0, 0.2, Math.PI - 0.2);
+      ctx.stroke();
+    }
+  } else if (yk < 0.88) {
+    // حزمة خوص مسندة على الحيطة الشمال، مربوطة بحبلين
+    const hx = cx - 15;
+    const hy = cy + 4;
+    ground(hx + 3, hy + 7, 5.4, 2);
+    ctx.strokeStyle = '#a8894a';
+    ctx.lineWidth = 1.9;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 6; i++) {
+      ctx.beginPath();
+      ctx.moveTo(hx + i * 1.5, hy + 7);
+      ctx.lineTo(hx + 6 + i * 1.5, hy + 0.4 - i * 0.35);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = '#6f5228';
+    ctx.lineWidth = 1.1;
+    for (const t of [0.3, 0.68]) {
+      ctx.beginPath();
+      ctx.moveTo(hx + 1 + t * 5.6, hy + 6.4 - t * 6);
+      ctx.lineTo(hx + 8 + t * 5.6, hy + 6.6 - t * 6);
+      ctx.stroke();
+    }
   }
 
   return { lamps: lit ? [{ x: cx - 5, y: lowerBox.top + 8, r: 14 }] : [] };
