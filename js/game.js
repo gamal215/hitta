@@ -144,9 +144,16 @@ function spawnWalkers() {
   state.puffs = [];
   state.birds = Array.from({ length: 6 }, (_, i) => ({
     x: -100 + i * 220,
-    y: -60 - i * 24,
+    y: 96 + i * 21,
     vx: 8 + Math.random() * 6,
     phase: Math.random() * 6,
+    flapPhase: Math.random() * 6,
+    rate: 6 + Math.random() * 4,
+    amp: 3 + Math.random() * 4.5,
+    drift: (Math.random() - 0.5) * 5,
+    size: 0.85 + Math.random() * 0.45,
+    seed: Math.random() * 9,
+    glide: 0.5,
   }));
 }
 
@@ -696,8 +703,14 @@ function update(dt) {
 
   for (const bird of state.birds) {
     bird.x += bird.vx * dt;
-    bird.phase += dt * 7;
-    if (bird.x > vw + 120) bird.x = -120;
+    // الطير بيخفق شوية وبعدين ينزلق بجناح مفرود، مش خفق ثابت على طول
+    bird.glide = 0.5 + 0.5 * Math.sin(state.t * 0.55 + bird.seed);
+    bird.flapPhase += dt * bird.rate * (0.35 + 0.65 * bird.glide);
+    bird.y += bird.drift * dt;
+    if (bird.x > vw + 120) {
+      bird.x = -120;
+      bird.y = 84 + Math.random() * 120;
+    }
   }
 }
 
@@ -852,11 +865,16 @@ function render() {
 
   if (fog.active) art.drawFog(ctx, fog, state.preset);
 
-  for (const bird of state.birds) {
-    art.drawBird(ctx, bird.x, bird.y + Math.sin(state.t + bird.phase) * 4, Math.sin(bird.phase));
-  }
-
   ctx.restore();
+
+  // طيور بعيدة: في مساحة الشاشة فوق الخريطة
+  for (const bird of state.birds) {
+    const k = state.t * 0.9 + bird.phase;
+    const bobY = Math.sin(k) * bird.amp;
+    const vy = Math.cos(k) * bird.amp * 0.9;
+    const flap = Math.sin(bird.flapPhase) * (0.25 + 0.75 * (bird.glide || 0.5));
+    art.drawBird(ctx, bird.x, bird.y + bobY, flap, -vy * 0.022, bird.size || 1);
+  }
 
   for (const w of state.wind) art.drawWind(ctx, w.x, w.y, w.len, w.life * 0.18);
 

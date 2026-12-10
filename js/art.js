@@ -772,6 +772,33 @@ function doorRight(ctx, cx, cy, hw, ox, oy, w, h, lit) {
   ctx.stroke();
 }
 
+/** مظلة قماش: خطوط هادية، حرف متسنّن، وظل على الحيطة — مش شريط لازق. */
+function awningCloth(ctx, x0, y0, segW, segs, rise, height, colA, colB) {
+  for (let i = 0; i < segs; i++) {
+    const xa = x0 + i * segW;
+    const xb = xa + segW;
+    const ya = y0 - i * rise;
+    const yb = y0 - (i + 1) * rise;
+    ctx.fillStyle = i % 2 ? colA : colB;
+    ctx.beginPath();
+    ctx.moveTo(xa, ya);
+    ctx.lineTo(xb, yb);
+    ctx.lineTo(xb, yb + height);
+    ctx.quadraticCurveTo((xa + xb) / 2, yb + height + 1.7, xa, ya + height);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(74, 46, 26, .3)';
+    ctx.lineWidth = 0.7;
+    ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(60, 38, 20, .22)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(x0, y0 + height + 1.4);
+  ctx.lineTo(x0 + segs * segW, y0 - segs * rise + height + 1.4);
+  ctx.stroke();
+}
+
 function drawHouse(ctx, cx, cy, pal, rand, kind) {
   const lit = pal.night || pal.lamp > 0.3;
   const tall = rand() > 0.62;
@@ -905,17 +932,7 @@ function drawHouse(ctx, cx, cy, pal, rand, kind) {
 
   if (kind === 'shop') {
     // مظلة فوق الباب
-    const ay = cy - 11;
-    for (let i = 0; i < 4; i++) {
-      ctx.fillStyle = i % 2 ? '#f2e8d2' : '#b5613f';
-      ctx.beginPath();
-      ctx.moveTo(cx + 3 + i * 3.2, ay - i * 1.6);
-      ctx.lineTo(cx + 3 + (i + 1) * 3.2, ay - (i + 1) * 1.6);
-      ctx.lineTo(cx + 3 + (i + 1) * 3.2, ay - (i + 1) * 1.6 + 5.5);
-      ctx.lineTo(cx + 3 + i * 3.2, ay - i * 1.6 + 5.5);
-      ctx.closePath();
-      ctx.fill();
-    }
+    awningCloth(ctx, cx + 3, cy - 11, 3.2, 4, 1.6, 5.5, '#f4ead6', '#c07a5c');
     isoBox(ctx, cx + 13, cy + 4, 5, 7, pal, { wallA: '#cb9d60', wallB: '#b0854c' });
     isoBox(ctx, cx + 19, cy + 1, 4, 5.5, pal, { wallA: '#d6a869', wallB: '#b78c53' });
     return { lamps: lit ? [{ x: cx + 8, y: lowerBox.top + 10, r: 15 }] : [] };
@@ -991,17 +1008,7 @@ function drawHouse(ctx, cx, cy, pal, rand, kind) {
 
   if (kind === 'market') {
     // مظلة مخططة وسناديق خضار
-    const ay = cy - 13;
-    for (let i = 0; i < 5; i++) {
-      ctx.fillStyle = i % 2 ? '#f2e8d2' : '#a8523c';
-      ctx.beginPath();
-      ctx.moveTo(cx + 1 + i * 4.4, ay - i * 2.1);
-      ctx.lineTo(cx + 1 + (i + 1) * 4.4, ay - (i + 1) * 2.1);
-      ctx.lineTo(cx + 1 + (i + 1) * 4.4, ay - (i + 1) * 2.1 + 6.5);
-      ctx.lineTo(cx + 1 + i * 4.4, ay - i * 2.1 + 6.5);
-      ctx.closePath();
-      ctx.fill();
-    }
+    awningCloth(ctx, cx + 1, cy - 13, 4.4, 5, 2.1, 6.5, '#f4ead6', '#a8523c');
     for (const [bx, by, col] of [[cx + 9, cy + 3, '#c9762f'], [cx + 16, cy + 6, '#a85a2a']]) {
       isoBox(ctx, bx, by, 4.5, 5, pal, { wallA: '#d8b070', wallB: '#b98d52' });
       ctx.fillStyle = col;
@@ -1250,7 +1257,7 @@ export function drawPalmCrown(ctx, palm, pal, t, gust = 0.5) {
 /** بوص الشط: بيتجمّع وقت الخَبز وبيترسم كل فريم عشان يتمايل مع النسيم. */
 function reedBlades(cx, cy, rand) {
   const out = [];
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 6; i++) {
     const [x, y] = uv(cx, cy, 0.1 + rand() * 0.8, 0.1 + rand() * 0.8);
     out.push({ x, y, h: 8 + rand() * 8, lean: (rand() - 0.5) * 6, seed: rand() * 9 });
   }
@@ -2069,13 +2076,20 @@ export function drawDonkeyCart(ctx, x, y, phase, dir = 1, coat = '#8b7a63', gait
   ctx.restore();
 }
 
-export function drawBird(ctx, x, y, flap) {
-  ctx.strokeStyle = 'rgba(60, 60, 70, .5)';
+export function drawBird(ctx, x, y, flap, bank = 0, scale = 1) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(bank);
+  ctx.scale(scale, scale);
+  ctx.strokeStyle = 'rgba(58, 58, 68, .62)';
   ctx.lineWidth = 1.3;
-  const w = 4 + flap * 1.8;
+  // لما الطير يبقى في مرحلة انزلاق، الجناح بيتفرش ويهدى؛ ولما يخفق بيتقوّس
+  const w = 4.6 + flap * 1.5;
+  const depth = 1.1 + flap * 2.3;
   ctx.beginPath();
-  ctx.moveTo(x - w, y);
-  ctx.quadraticCurveTo(x - w / 2, y - 2.6, x, y);
-  ctx.quadraticCurveTo(x + w / 2, y - 2.6, x + w, y);
+  ctx.moveTo(-w, 0);
+  ctx.quadraticCurveTo(-w / 2, -depth, 0, 0);
+  ctx.quadraticCurveTo(w / 2, -depth, w, 0);
   ctx.stroke();
+  ctx.restore();
 }
