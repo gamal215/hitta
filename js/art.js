@@ -1820,13 +1820,46 @@ export function buildStatic(width, height, cells, preset, fluid) {
   ctx.ellipse(c.cx, c.cy + THICK + 20, (width + height) * 11.2, (width + height) * 4.7, 0, 0, Math.PI * 2);
   ctx.fill();
 
+  // الفاضي اللي جوّه الجزيرة (متحاصر بالأرض) بيتحسب أرض مش خرم:
+  // لو مسحت بيت في النص، البلاطة ترجع تراب مش فتحة على البحر.
+  const openAir = [];
+  for (let y = 0; y < height; y++) openAir.push(new Array(width).fill(false));
+  {
+    const stack = [];
+    const empty = (x, y) => y >= 0 && y < height && x >= 0 && x < width && cells[y][x] && cells[y][x].base === '.';
+    for (let x = 0; x < width; x++) {
+      if (empty(x, 0)) stack.push([x, 0]);
+      if (empty(x, height - 1)) stack.push([x, height - 1]);
+    }
+    for (let y = 0; y < height; y++) {
+      if (empty(0, y)) stack.push([0, y]);
+      if (empty(width - 1, y)) stack.push([width - 1, y]);
+    }
+    while (stack.length) {
+      const [x, y] = stack.pop();
+      if (!empty(x, y) || openAir[y][x]) continue;
+      openAir[y][x] = true;
+      stack.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
+    }
+  }
+
   for (let s = 0; s <= width + height - 2; s++) {
     for (let x = 0; x < width; x++) {
       const y = s - x;
       if (y < 0 || y >= height) continue;
       const cell = cells[y][x];
-      if (!cell || cell.base === '.') continue;
+      if (!cell) continue;
       const { cx, cy } = tileCenter(x, y);
+      if (cell.base === '.') {
+        if (openAir[y][x]) continue;
+        // خرم جوّه الأرض: بنردّه تراب بنفس شكل الجيران
+        const randHole = seeded((x * 73856093) ^ (y * 19349663) ^ 0x51ed270b);
+        drawLand(ctx, cx, cy, 's', pal, randHole, {
+          frontLeft: !solid(x, y + 1) || water(x, y + 1),
+          frontRight: !solid(x + 1, y) || water(x + 1, y),
+        }, nearWater(x, y, 2) ? (fl.embers ? 'burnt' : 'wet') : 'dry');
+        continue;
+      }
       const rand = seeded((x * 73856093) ^ (y * 19349663) ^ 0x9e3779b9);
 
       if (cell.base === 'r' && cell.kind === 'bridge') {
