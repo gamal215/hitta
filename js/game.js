@@ -162,6 +162,23 @@ function rebuild() {
       const { cx, cy } = art.tileCenter(tile.x, tile.y);
       return { x: cx + (Math.random() - 0.5) * 12, y: cy - 6 - Math.random() * 14, seed: i * 1.7 + Math.random() };
     });
+  // حياة نهارية: يعاسيب فوق المية وفراشات فوق الزرع
+  const bfColors = ['#d98a4c', '#e3c463', '#efe6cc', '#c07f5a'];
+  state.critters = [];
+  state.waterTiles
+    .filter(() => Math.random() < 0.3)
+    .slice(0, 4)
+    .forEach((tile, i) => {
+      const { cx, cy } = art.tileCenter(tile.x, tile.y);
+      state.critters.push({ kind: 'dragonfly', tx: tile.x, ty: tile.y, x: cx + (Math.random() - 0.5) * 10, y: cy + (Math.random() - 0.5) * 6, seed: i * 2.7 + Math.random() });
+    });
+  state.greenTiles
+    .filter(() => Math.random() < 0.1)
+    .slice(0, 5)
+    .forEach((tile, i) => {
+      const { cx, cy } = art.tileCenter(tile.x, tile.y);
+      state.critters.push({ kind: 'butterfly', tx: tile.x, ty: tile.y, x: cx + (Math.random() - 0.5) * 12, y: cy + (Math.random() - 0.5) * 8, seed: i * 1.9 + Math.random(), color: bfColors[i % bfColors.length] });
+    });
   spawnWalkers();
   fit();
   if (POSTCARD_MODE) showPostcard();
@@ -883,6 +900,30 @@ function render() {
     art.drawFireflies(ctx, state.fireflies, state.t, dx, dy);
   }
 
+  // يعاسيب وفراشات بالنهار
+  if (!nightNow && state.critters && state.critters.length) {
+    for (const c of state.critters) {
+      // الحشرة بتعيش في موطنها: لو الأرض اتغيّرت تحت إيد الرسّام، بتنتقل لحتة تانية
+      const cell = state.cells && state.cells[c.ty] && state.cells[c.ty][c.tx];
+      const wet = cell && cell.base === 'w';
+      const green = cell && (cell.base === 'f' || cell.base === 'p' || cell.kind === 'palms' || cell.kind === 'grove');
+      const ok = c.kind === 'dragonfly' ? wet : green;
+      if (!ok) {
+        const pool = c.kind === 'dragonfly' ? state.waterTiles : state.greenTiles;
+        if (!pool.length) continue;
+        const tile = pool[Math.floor(Math.random() * pool.length)];
+        const ctr = art.tileCenter(tile.x, tile.y);
+        c.tx = tile.x;
+        c.ty = tile.y;
+        c.x = ctr.cx + (Math.random() - 0.5) * 10;
+        c.y = ctr.cy + (Math.random() - 0.5) * 6;
+        continue;
+      }
+      if (c.kind === 'dragonfly') art.drawDragonfly(ctx, c.x + dx, c.y + dy, state.t, c.seed);
+      else art.drawButterfly(ctx, c.x + dx, c.y + dy, state.t, c.seed, c.color);
+    }
+  }
+
   // بوص الشط بيتمايل مع نفس النسيم (مواضعه في مساحة الخريطة المخزّنة)
   const gustNow = state.gust || 0.5;
   for (const reed of statics.movers.reeds || []) {
@@ -1085,7 +1126,7 @@ window.__frameErrors = 0;
 window.__err = window.__err || null;
 
 function debugTitle() {
-  document.title = `err=${window.__err || 'none'} ferr=${window.__frameErrors} t=${state.t.toFixed(2)} w0=${state.walkers[0] ? state.walkers[0].fx.toFixed(2)+','+state.walkers[0].fy.toFixed(2) : 'x'} palms=${statics ? statics.movers.palms.length : 0} anim=${state.animals.length} boats=${state.riverBoats.length} walkers=${state.walkers.length}`;
+  document.title = `err=${window.__err || 'none'} ferr=${window.__frameErrors} t=${state.t.toFixed(2)} w0=${state.walkers[0] ? state.walkers[0].fx.toFixed(2)+','+state.walkers[0].fy.toFixed(2) : 'x'} palms=${statics ? statics.movers.palms.length : 0} anim=${state.animals.length} boats=${state.riverBoats.length} walkers=${state.walkers.length} crit=${state.critters ? state.critters.length : 0}`;
 }
 
 function frame(now) {

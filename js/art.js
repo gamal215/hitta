@@ -2936,3 +2936,52 @@ export function drawBird(ctx, x, y, flap, bank = 0, scale = 1) {
   ctx.stroke();
   ctx.restore();
 }
+
+/** يعسوب فوق المية: جسم رفيع وجناحين بيرفرفوا بسرعة، وظل خفيف على السطح. */
+export function drawDragonfly(ctx, x, y, t, seed) {
+  const px = x + Math.cos(t * 2.1 + seed * 1.7) * 4;
+  const py = y + Math.sin(t * 3.3 + seed) * 1.8 - 6;
+  ctx.fillStyle = 'rgba(24, 46, 54, .12)';
+  ctx.beginPath();
+  ctx.ellipse(px + 1, y + 4, 2.8, 1.2, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#2f6d7a';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(px - 3.4, py + 0.4);
+  ctx.lineTo(px + 3, py - 0.4);
+  ctx.stroke();
+  ctx.fillStyle = '#1e4d59';
+  ctx.beginPath();
+  ctx.arc(px + 3.2, py - 0.6, 0.95, 0, Math.PI * 2);
+  ctx.fill();
+  const flap = Math.abs(Math.sin(t * 24 + seed));
+  ctx.fillStyle = `rgba(236, 250, 255, ${0.28 + flap * 0.4})`;
+  for (const sd of [-1, 1]) {
+    ctx.beginPath();
+    ctx.ellipse(px - 0.6, py - 1.2 * sd, 3.4, 0.8 + flap * 0.55, -0.4 * sd, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+/** فراشة فوق الزرع: جناحين بيتفتحوا ويقفلوا، وطيران متعرّج. */
+export function drawButterfly(ctx, x, y, t, seed, color) {
+  const px = x + Math.sin(t * 0.9 + seed) * 7;
+  const py = y + Math.sin(t * 2.6 + seed * 1.3) * 2.4 - 7;
+  const flap = Math.abs(Math.sin(t * 11 + seed * 2.1));
+  ctx.strokeStyle = 'rgba(52, 38, 24, .38)';
+  ctx.lineWidth = 0.6;
+  ctx.fillStyle = color;
+  for (const sd of [-1, 1]) {
+    ctx.beginPath();
+    ctx.ellipse(px + 1.6 * sd, py - 0.5, 1.9 + flap * 1.2, 2.4, sd * 0.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(48, 34, 20, .6)';
+  ctx.lineWidth = 0.7;
+  ctx.beginPath();
+  ctx.moveTo(px, py - 2.4);
+  ctx.lineTo(px, py + 2.4);
+  ctx.stroke();
+}
