@@ -163,7 +163,7 @@ function rebuild() {
       return { x: cx + (Math.random() - 0.5) * 12, y: cy - 6 - Math.random() * 14, seed: i * 1.7 + Math.random() };
     });
   // حياة نهارية: يعاسيب فوق المية وفراشات فوق الزرع
-  const bfColors = ['#d98a4c', '#e3c463', '#efe6cc', '#c07f5a'];
+  const bfColors = ['#8f7bb5', '#f0e8d2', '#d9704a', '#e8cf7a'];
   state.critters = [];
   state.waterTiles
     .filter(() => Math.random() < 0.3)
