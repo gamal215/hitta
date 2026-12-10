@@ -1920,6 +1920,23 @@ export function drawMoonGlint(ctx, x, y, k, t, seed) {
   ctx.restore();
 }
 
+// ظل سحابة ماشي على الأرض: بيروح وبييجي وبيعمل حركة على مستوى اللوحة كلها
+export function drawCloudShade(ctx, x, y, rx, ry, alpha) {
+  if (alpha <= 0.004) return;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(1, ry / rx);
+  const g = ctx.createRadialGradient(0, 0, rx * 0.15, 0, 0, rx);
+  g.addColorStop(0, `rgba(46, 58, 84, ${alpha})`);
+  g.addColorStop(0.6, `rgba(46, 58, 84, ${alpha * 0.55})`);
+  g.addColorStop(1, 'rgba(46, 58, 84, 0)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(0, 0, rx, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
 export function drawAnimal(ctx, x, y, kind, phase, gait = 1, graze = 0) {
   const g = 0.35 + Math.min(1, gait) * 0.65;
   const swing = Math.sin(phase) * 1.8 * g;

@@ -70,6 +70,16 @@ function rebuild() {
     }
   }
   // فراشات نور فوق الزرع، بتظهر في الليل بس
+  // ظلال سحاب ماشية على الأرض
+  state.cloudShadows = Array.from({ length: 3 }, (_, i) => ({
+    x: (i + 0.5) / 3 + (Math.random() - 0.5) * 0.1,
+    y: 0.18 + Math.random() * 0.34,
+    rx: 190 + Math.random() * 150,
+    ry: 90 + Math.random() * 70,
+    speed: 0.006 + Math.random() * 0.005,
+    seed: i * 2.3 + Math.random(),
+    alpha: 0.13 + Math.random() * 0.05,
+  }));
   state.fireflies = state.greenTiles
     .filter(() => Math.random() < 0.16)
     .slice(0, 22)
@@ -349,6 +359,22 @@ function updateLife(dt) {
   }
 
   // فراخ بتلقط في حوش البيوت
+  // فانوس في إيد اللي ماشي بالليل
+  if (pal.night) {
+    for (const walker of state.walkers) {
+      const { cx, cy } = art.tileCenter(walker.fx, walker.fy);
+      const lx = cx + dx + (walker.dir === -1 ? -6 : 6);
+      const ly = cy + dy - 6;
+      const fl = 0.8 + 0.2 * Math.sin(state.t * 3.1 + walker.fx * 1.7);
+      art.drawGlow(ctx, lx, ly, 17, 0.62 * fl);
+      art.drawLampPool(ctx, lx, cy + dy + 3, 14, 5.5, 0.24 * fl);
+      ctx.fillStyle = 'rgba(255, 236, 170, .95)';
+      ctx.beginPath();
+      ctx.arc(lx, ly, 1.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
   for (const hen of state.chickens || []) {
     hen.phase += dt * 6;
     hen.wait -= dt;
@@ -663,6 +689,13 @@ function update(dt) {
   state.t += dt;
   // نسيم بطيء: بيتغيّر على مدى ثواني، والنخل والطواحين والمية بيقرأوا منه
   state.gust = 0.5 + 0.5 * Math.sin(state.t * 0.21) * Math.sin(state.t * 0.073 + 1.2);
+  if (state.cloudShadows) {
+    for (const cs of state.cloudShadows) {
+      cs.x += cs.speed * dt * (0.6 + state.gust);
+      cs.y += cs.speed * 0.35 * dt;
+      if (cs.x > 1.35) { cs.x = -0.35; cs.y = Math.random(); }
+    }
+  }
   updateFog(dt);
   updateLife(dt);
   sound.tickSound(dt);
@@ -743,6 +776,38 @@ function render() {
   const dx = -b.minX;
   const dy = -b.minY;
   ctx.drawImage(statics.canvas, 0, 0, b.w, b.h);
+
+  // ظلال السحاب: بتدخل من حرف اللوحة للتاني، مقصوصة على شكل اللوحة
+  if (state.cloudShadows && state.cloudShadows.length) {
+    const rows = state.grid.length;
+    const cols = state.grid[0].length;
+    const c00 = art.tileCenter(0, 0);
+    const cR = art.tileCenter(cols - 1, 0);
+    const cB = art.tileCenter(cols - 1, rows - 1);
+    const cL = art.tileCenter(0, rows - 1);
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(c00.cx + dx, c00.cy - art.TH / 2 + dy);
+    ctx.lineTo(cR.cx + art.TW / 2 + dx, cR.cy + dy);
+    ctx.lineTo(cB.cx + dx, cB.cy + art.TH / 2 + dy);
+    ctx.lineTo(cL.cx - art.TW / 2 + dx, cL.cy + dy);
+    ctx.closePath();
+    ctx.clip();
+    ctx.globalCompositeOperation = 'multiply';
+    const spanX = b.w * 1.12;
+    const spanY = b.h * 0.72;
+    for (const cs of state.cloudShadows) {
+      art.drawCloudShade(
+        ctx,
+        b.minX + dx + cs.x * spanX,
+        b.minY + dy + cs.y * spanY,
+        cs.rx,
+        cs.ry,
+        cs.alpha * (0.55 + 0.45 * (state.gust || 0.5))
+      );
+    }
+    ctx.restore();
+  }
 
   // انعكاس القمر على الميّة، بيروح وبييجي مع الموج
   const nightNow = art.PRESETS[state.preset].night;
@@ -1155,7 +1220,7 @@ function boot() {
   }
   if (framesParam) render();
   if (location.search.includes('debug')) {
-    document.title = `err=${window.__err || 'none'} t=${state.t.toFixed(2)} w0=${state.walkers[0] ? state.walkers[0].fx.toFixed(2)+','+state.walkers[0].fy.toFixed(2) : 'x'} palms=${statics.movers.palms.length} p0=${statics.movers.palms[0] ? Math.round(statics.movers.palms[0].x)+','+Math.round(statics.movers.palms[0].y) : 'none'} anim=${state.animals.length} boats=${state.riverBoats.length} walkers=${state.walkers.length} wind=${state.wind.length}`;
+    document.title = `err=${window.__err || 'none'} t=${state.t.toFixed(2)} w0=${state.walkers[0] ? state.walkers[0].fx.toFixed(2)+','+state.walkers[0].fy.toFixed(2) : 'x'} palms=${statics.movers.palms.length} p0=${statics.movers.palms[0] ? Math.round(statics.movers.palms[0].x)+','+Math.round(statics.movers.palms[0].y) : 'none'} anim=${state.animals.length} cs=${(state.cloudShadows||[]).map(c=>Math.round(c.x*100)+','+Math.round(c.y*100)+','+c.alpha.toFixed(2)+','+Math.round(c.rx)).join('|')} boats=${state.riverBoats.length} walkers=${state.walkers.length} wind=${state.wind.length}`;
   }
   requestAnimationFrame(frame);
   setTimeout(() => document.body.classList.add('ready'), 60);
