@@ -994,22 +994,37 @@ function drawHouse(ctx, cx, cy, pal, rand, kind) {
   ctx.fill();
 
   if (rand() > 0.55) {
-    ctx.strokeStyle = 'rgba(90, 70, 50, .4)';
-    ctx.lineWidth = 0.9;
+    // حبل غسيل على السطح والهدوم ممدودة عليه — مش طايرة جنب الحيطة
+    const cloths = ['#efe8d8', '#bd7358', '#7d95a3'];
+    // الحبل ماشي مع حرف السطح، والهدوم ممدودة في مستوى السطح
+    const ropeA = { x: topCx - 8, y: topY - 1.2 };
+    const ropeB = { x: topCx + 6.4, y: topY - 8.4 };
+    ctx.strokeStyle = 'rgba(86, 66, 46, .45)';
+    ctx.lineWidth = 0.6;
     ctx.beginPath();
-    ctx.moveTo(topCx - 9, topY - 1);
-    ctx.lineTo(topCx + 1, topY - 5);
+    ctx.moveTo(ropeA.x, ropeA.y);
+    ctx.lineTo(ropeB.x, ropeB.y);
     ctx.stroke();
-    const cloths = ['#efe8d8', '#c96b4e', '#5b83a6'];
     for (let i = 0; i < 3; i++) {
-      ctx.fillStyle = cloths[i];
+      const t0 = 0.16 + i * 0.27;
+      const px0 = ropeA.x + (ropeB.x - ropeA.x) * t0;
+      const py0 = ropeA.y + (ropeB.y - ropeA.y) * t0;
+      // مستطيل ممدود على سطح السطح: حرفه بيتبع اتجاه البلاطة
+      const along = { x: 1, y: 0.5 };     // ناحية الشمال
+      const out = { x: 1, y: -0.5 };      // ناحية البحر
+      const wA = 2.7;
+      const wO = 1.7;
       ctx.beginPath();
-      ctx.moveTo(topCx - 7.5 + i * 2.8, topY - 1.8 - i * 1.4);
-      ctx.lineTo(topCx - 6 + i * 2.8, topY - 2.5 - i * 1.4);
-      ctx.lineTo(topCx - 6 + i * 2.8, topY + 0.4 - i * 1.4);
-      ctx.lineTo(topCx - 7.5 + i * 2.8, topY + 1.1 - i * 1.4);
+      ctx.moveTo(px0, py0);
+      ctx.lineTo(px0 + along.x * wA, py0 + along.y * wA);
+      ctx.lineTo(px0 + along.x * wA + out.x * wO, py0 + along.y * wA + out.y * wO);
+      ctx.lineTo(px0 + out.x * wO, py0 + out.y * wO);
       ctx.closePath();
+      ctx.fillStyle = cloths[i];
       ctx.fill();
+      ctx.strokeStyle = 'rgba(52, 34, 18, .22)';
+      ctx.lineWidth = 0.45;
+      ctx.stroke();
     }
   }
 
