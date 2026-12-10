@@ -695,21 +695,28 @@ function render() {
   ctx.lineCap = 'round';
   for (const tile of state.waterTiles) {
     const { cx, cy } = art.tileCenter(tile.x, tile.y);
-    const sx0 = cx + dx;
-    const sy0 = cy + dy;
+    // اللمعة مش في نص كل بلاطة بنفس الشكل: مكان وطول وعرض عشوائيين
+    // لكل بلاطة، وبعض البلاطات من غير لمعة خالص، عشان المية ما تبانش شبكة.
+    const r1 = Math.abs(Math.sin(tile.seed * 12.9898));
+    const r2 = Math.abs(Math.sin(tile.seed * 4.1414 + 1.7));
+    if (r1 < 0.24) continue;
+    const sx0 = cx + dx + (r1 - 0.5) * 15;
+    const sy0 = cy + dy + (r2 - 0.5) * 11;
+    const ln = 5 + r2 * 10;
     const wave = Math.sin(state.t * 1.4 * fluid.speed + tile.seed) * 4 * fluid.amp;
     ctx.strokeStyle = fluid.shimmer;
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 1.5 + r2 * 0.9;
     ctx.beginPath();
-    ctx.moveTo(sx0 - 10 + wave, sy0 + 3);
-    ctx.quadraticCurveTo(sx0 - 3 + wave, sy0 - 1, sx0 + 4 + wave, sy0 + 3);
+    ctx.moveTo(sx0 - ln + wave, sy0 + 3);
+    ctx.quadraticCurveTo(sx0 - ln * 0.3 + wave, sy0 - 1, sx0 + ln * 0.4 + wave, sy0 + 3);
     ctx.stroke();
+    if (r2 < 0.45) continue;
     const wave2 = Math.cos(state.t * 1.1 * fluid.speed + tile.seed * 1.7) * 5 * fluid.amp;
     ctx.strokeStyle = fluid.shimmer2;
-    ctx.lineWidth = 1.4;
+    ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.moveTo(sx0 - 6 - wave2, sy0 + 9);
-    ctx.quadraticCurveTo(sx0 + 1 - wave2, sy0 + 6, sx0 + 8 - wave2, sy0 + 9);
+    ctx.moveTo(sx0 - ln * 0.7 - wave2, sy0 + 9);
+    ctx.quadraticCurveTo(sx0 + 1 - wave2, sy0 + 6, sx0 + ln * 0.8 - wave2, sy0 + 9);
     ctx.stroke();
   }
 
@@ -717,16 +724,7 @@ function render() {
   if (fluid.embers) {
     for (const tile of state.waterTiles) {
       const { cx, cy } = art.tileCenter(tile.x, tile.y);
-      // شقوق مولّعة على السطح
-      const jit = Math.sin(state.t * 1.7 + tile.seed) * 2;
-      ctx.strokeStyle = 'rgba(255, 238, 176, .5)';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(cx + dx - 8, cy + dy + 2 + jit);
-      ctx.lineTo(cx + dx - 2, cy + dy - 2 + jit * 0.4);
-      ctx.lineTo(cx + dx + 3, cy + dy + 3 + jit * 0.3);
-      ctx.lineTo(cx + dx + 9, cy + dy - 1 + jit * 0.5);
-      ctx.stroke();
+      // الشقوق بقت مرسومة في الطبقة الثابتة، فمش محتاجين خط متكرر هنا
       const k = (state.t * 0.55 + tile.seed * 0.37) % 1;
       const ex = cx + dx + Math.sin(tile.seed * 2.1 + k * 6) * 7;
       const ey = cy + dy - k * 26;

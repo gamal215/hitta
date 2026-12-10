@@ -117,8 +117,8 @@ export const FLUIDS = {
     deep: '#6d1806',
     foam: false,
     foamColor: 'rgba(255, 190, 120, .5)',
-    shimmer: 'rgba(255, 236, 160, .7)',
-    shimmer2: 'rgba(255, 150, 70, .42)',
+    shimmer: 'rgba(255, 196, 104, .22)',
+    shimmer2: 'rgba(255, 140, 56, .22)',
     amp: 0.55,
     speed: 0.5,
     embers: true,
@@ -267,9 +267,9 @@ function drawWater(ctx, cx, cy, pal, landNext, edge, fluid) {
   if (fl.glow > 0) {
     poly(ctx, diamond(cx, top), shade('#8c2a0a', tone * 0.6));
   } else {
-    g.addColorStop(0, shade(w0, tone));
-    g.addColorStop(1, shade(w1, tone));
-    poly(ctx, diamond(cx, top), g);
+    // لون واحد لكل بلاطة مع تغيّر بطيء على الخريطة: من غير تدرّج
+    // بيعيد نفسه كل بلاطة، عشان ما يبانش خط فاصل بين البلاطات.
+    poly(ctx, diamond(cx, top), shade(w0, tone + 2));
   }
 
   // الحمم: قشرة داكنة، وشقوق مولّعة ماشية على محاور البلاطة.
@@ -297,8 +297,11 @@ function drawWater(ctx, cx, cy, pal, landNext, edge, fluid) {
       ctx.lineWidth = 1.4 + rk() * 0.9;
       ctx.stroke();
     };
-    if (rk() > 0.16) crack(mid(V[0], V[1]), mid(V[2], V[3]));
-    if (rk() > 0.34) crack(mid(V[1], V[2]), mid(V[3], V[0]));
+    // نقاط البداية والنهاية عشوائية على الحرف، مش في النص بالظبط،
+    // عشان الشقوق ما تعملش شبكة مظبوطة على مقاس البلاطات.
+    const onEdge = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    if (rk() > 0.28) crack(onEdge(V[0], V[1], 0.2 + rk() * 0.55), onEdge(V[2], V[3], 0.2 + rk() * 0.55));
+    if (rk() > 0.46) crack(onEdge(V[1], V[2], 0.2 + rk() * 0.55), onEdge(V[3], V[0], 0.2 + rk() * 0.55));
     // بركة مولّعة سايبة بين الشقوق
     if (rk() > 0.88) {
       const px = cx + (rk() - 0.5) * TW * 0.5;
@@ -370,6 +373,19 @@ function drawLand(ctx, cx, cy, kind, pal, rand, exposed) {
       g.addColorStop(0, shade(colors[1], amount));
       g.addColorStop(1, shade(colors[1], amount - 26));
       poly(ctx, pts, g);
+      // طبقات التربة في وش الخريطة
+      ctx.save();
+      poly(ctx, pts);
+      ctx.clip();
+      ctx.strokeStyle = 'rgba(58, 38, 20, .16)';
+      ctx.lineWidth = 1.2;
+      for (const k of [0.38, 0.66]) {
+        ctx.beginPath();
+        ctx.moveTo(cx - TW, cy + THICK * k);
+        ctx.lineTo(cx + TW, cy + THICK * k);
+        ctx.stroke();
+      }
+      ctx.restore();
     };
     if (exposed.frontLeft) {
       side([
@@ -455,6 +471,18 @@ function drawLand(ctx, cx, cy, kind, pal, rand, exposed) {
       ctx.beginPath();
       ctx.arc(x, y, 0.7 + rand() * 1.3, 0, Math.PI * 2);
       ctx.fill();
+    }
+    // ضربات فرشاة على الرمل، ماشية مع ميل البلاطة — بتدّي سطح مرسوم
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 5; i++) {
+      const [x, y] = uv(cx, cy, 0.08 + rand() * 0.62, 0.1 + rand() * 0.62);
+      const len = 8 + rand() * 12;
+      ctx.strokeStyle = rand() > 0.45 ? 'rgba(148, 116, 72, .075)' : 'rgba(255, 250, 234, .095)';
+      ctx.lineWidth = 2 + rand() * 1.8;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.quadraticCurveTo(x + len * 0.5, y + len * 0.22, x + len, y + len * 0.42);
+      ctx.stroke();
     }
   } else {
     ctx.fillStyle = 'rgba(120, 88, 52, .14)';
