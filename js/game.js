@@ -30,7 +30,7 @@ const state = {
   painted: false,
 };
 
-const view = { base: 1, scale: 1, zoom: 1, ox: 0, oy: 0, panX: 0, panY: 0 };
+const view = { base: 1, scale: 1, zoom: 1, ox: 0, oy: 0, panX: 0, panY: 0, autoZoom: true };
 
 // ضبابة هادية بتعدّي من وقت للتاني وتزرع حاجة في الأرض
 const fog = { active: false, life: 0, t: 0, x: 0, y: 0, vx: 0, vy: 0, blobs: [], nextAt: 30, planted: 0, plantAt: 0 };
@@ -493,6 +493,9 @@ function layout() {
   dpr = Math.min(2, window.devicePixelRatio || 1);
   vw = window.innerWidth;
   vh = window.innerHeight;
+  // على الموبايل البلاطة بعرض 13 بكسل — صغيرة على الصباع، فبنبدأ مقرّبين
+  // شوية، والدبل تاتش بيرجّع الجزيرة كلها
+  if (view.autoZoom) view.zoom = vw < 560 ? 1.5 : 1;
   canvas.width = Math.floor(vw * dpr);
   canvas.height = Math.floor(vh * dpr);
   canvas.style.width = `${vw}px`;
@@ -559,10 +562,6 @@ canvas.addEventListener('pointerdown', (event) => {
     return;
   }
 
-  if (view.zoom > 1.05) {
-    painting = false;
-    return;
-  }
   painting = true;
   beginStroke();
   const tile = tileFromPoint(event.clientX, event.clientY);
@@ -578,6 +577,7 @@ canvas.addEventListener('pointermove', (event) => {
     const dist = Math.hypot(a.x - b.x, a.y - b.y);
     const zoom = Math.max(1, Math.min(3.2, (pinchStart.zoom * dist) / (pinchStart.dist || 1)));
     view.zoom = zoom;
+    view.autoZoom = false;
     view.panX = pinchStart.panX + ((a.x + b.x) / 2 - pinchStart.cx);
     view.panY = pinchStart.panY + ((a.y + b.y) / 2 - pinchStart.cy);
     clampPan();
@@ -591,15 +591,6 @@ canvas.addEventListener('pointermove', (event) => {
   const dy = event.clientY - startPoint.y;
   if (Math.hypot(dx, dy) > 8) moved = true;
 
-  if (view.zoom > 1.05 && moved) {
-    view.panX = startPoint.panX + dx;
-    view.panY = startPoint.panY + dy;
-    clampPan();
-    fit();
-    render();
-    return;
-  }
-
   if (painting) {
     const tile = tileFromPoint(event.clientX, event.clientY);
     if (tile) paint(tile.x, tile.y);
@@ -609,14 +600,6 @@ canvas.addEventListener('pointermove', (event) => {
 function endPointer(event) {
   pointers.delete(event.pointerId);
   if (pointers.size < 2) pinchStart = null;
-
-  if (view.zoom > 1.05 && !moved && startPoint) {
-    const tile = tileFromPoint(event.clientX, event.clientY);
-    if (tile) {
-      beginStroke();
-      paint(tile.x, tile.y);
-    }
-  }
 
   if (painting && strokeUndo) {
     const changed = JSON.stringify(strokeUndo) !== JSON.stringify(state.grid);
@@ -640,6 +623,7 @@ canvas.addEventListener('pointerup', (event) => {
   if (moved || pointers.size) return;
   const now = Date.now();
   if (now - lastTap < 300) {
+    view.autoZoom = false;
     view.zoom = view.zoom > 1.05 ? 1 : 2;
     if (view.zoom === 1) {
       view.panX = 0;
