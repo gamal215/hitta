@@ -33,6 +33,21 @@
 <p class="hint" id="hint">دوس على الأرض وحُط بيت أو طريق أو زرع… وشوف البيوت بتتغيّر لوحدها</p>
 
 <footer class="hud bottom">
+  <div class="water-panel" id="waterPanel" hidden>
+    <div class="wp-rows">
+      <div class="wp-row">
+        <label for="hueRange">لون المية</label>
+        <input id="hueRange" type="range" min="0" max="360" step="1" value="200" aria-label="لون المية">
+        <span class="wp-swatch" id="hueOut" aria-hidden="true"></span>
+      </div>
+      <div class="wp-row">
+        <label for="densRange">الكثافة</label>
+        <input id="densRange" type="range" min="0" max="100" step="1" value="50" aria-label="كثافة المية">
+        <output id="densOut">50%</output>
+      </div>
+    </div>
+    <button id="waterReset" class="wp-reset" type="button" hidden>الأصلي</button>
+  </div>
   <div class="palette" id="palette" role="toolbar" aria-label="الفرشاة"></div>
 </footer>
 

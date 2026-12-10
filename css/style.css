@@ -106,7 +106,120 @@ body { touch-action: none; }
   bottom: 0;
   padding: 0 10px max(10px, env(safe-area-inset-bottom));
   justify-content: center;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
 }
+
+/* --------------------------------------------------------- سلايدرين المية --- */
+
+.water-panel {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border-radius: 18px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(12px);
+  max-width: min(460px, 100%);
+}
+
+.water-panel[hidden] { display: none; }
+
+.wp-rows { display: grid; gap: 4px; flex: 1 1 auto; min-width: 0; }
+
+.wp-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+
+.wp-row label { font-size: .66rem; white-space: nowrap; opacity: .82; min-width: 52px; }
+
+.wp-row input[type="range"] {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: 1 1 auto;
+  min-width: 64px;
+  height: 22px;
+  background: transparent;
+  touch-action: pan-y;
+  cursor: pointer;
+}
+
+.wp-row input[type="range"]::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 99px;
+  box-shadow: inset 0 0 0 1px rgba(60, 40, 20, .22);
+}
+
+.wp-row input[type="range"]::-moz-range-track {
+  height: 6px;
+  border-radius: 99px;
+  box-shadow: inset 0 0 0 1px rgba(60, 40, 20, .22);
+}
+
+.wp-row input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -6px;
+  border-radius: 50%;
+  background: #fffaf1;
+  box-shadow: 0 0 0 2px var(--accent), 0 1px 3px rgba(60, 40, 20, .3);
+}
+
+.wp-row input[type="range"]::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: 0;
+  border-radius: 50%;
+  background: #fffaf1;
+  box-shadow: 0 0 0 2px var(--accent), 0 1px 3px rgba(60, 40, 20, .3);
+}
+
+#hueRange::-webkit-slider-runnable-track {
+  background: linear-gradient(90deg, hsl(0,42%,58%), hsl(45,52%,58%), hsl(95,44%,50%), hsl(170,42%,48%), hsl(205,48%,55%), hsl(255,40%,58%), hsl(300,40%,58%), hsl(340,45%,58%), hsl(360,42%,58%));
+}
+
+#hueRange::-moz-range-track {
+  background: linear-gradient(90deg, hsl(0,42%,58%), hsl(45,52%,58%), hsl(95,44%,50%), hsl(170,42%,48%), hsl(205,48%,55%), hsl(255,40%,58%), hsl(300,40%,58%), hsl(340,45%,58%), hsl(360,42%,58%));
+}
+
+#densRange::-webkit-slider-runnable-track {
+  background: linear-gradient(90deg, #e7ded0, #9fb6bb);
+}
+
+#densRange::-moz-range-track {
+  background: linear-gradient(90deg, #e7ded0, #9fb6bb);
+}
+
+.wp-swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 8px;
+  flex: 0 0 auto;
+  background: #8fc3d4;
+  box-shadow: inset 0 0 0 1px rgba(60, 40, 20, .22), 0 1px 2px rgba(60, 40, 20, .18);
+}
+
+.wp-row output { font-size: .64rem; opacity: .72; min-width: 30px; text-align: end; }
+
+.wp-reset {
+  appearance: none;
+  font: inherit;
+  font-size: .62rem;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, .55);
+  color: var(--ink);
+  padding: 5px 9px;
+  border-radius: 99px;
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+
+.wp-reset[hidden] { display: none; }
+
+body[data-preset="night"] .water-panel { background: rgba(28, 36, 52, .72); color: #f4ead8; border-color: rgba(255, 255, 255, .12); }
+body[data-preset="night"] .wp-reset { background: rgba(255, 255, 255, .12); color: #f4ead8; border-color: rgba(255, 255, 255, .16); }
 
 .palette {
   display: flex;
@@ -321,4 +434,10 @@ body[data-preset="night"] .brush .label { opacity: .85; }
 @media (min-width: 900px) {
   .titles h1 { font-size: 1.3rem; }
   .hint { bottom: 100px; font-size: .8rem; }
+}
+
+/* التلميح لازم يطلع فوق لوحة المية وهي مفتوحة */
+body.water-open .hint { bottom: calc(146px + env(safe-area-inset-bottom)); }
+@media (max-width: 560px) {
+  body.water-open .hint { bottom: calc(160px + env(safe-area-inset-bottom)); }
 }

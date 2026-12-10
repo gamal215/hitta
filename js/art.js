@@ -157,6 +157,108 @@ export const FLUIDS = {
 
 export const FLUID_KEYS = ['river', 'lava', 'honey', 'oil'];
 
+/* السلايدرين بيبنوا سايل جديد فوق السايل الأصلي: اللون بيدوّر الهوية اللونية
+   بتاعة السايل (نفس التشبّع والإضاءة)، والكثافة بتكبّر الموجة واللمعة والرغاوي.
+   مفيش سايل جديد بيتكتب في الكود — ده نفس الجدول فوق، بس متعدّل. */
+const RIVER_TOP = ['#8fc3d4', '#5b91a8'];
+
+function hexToHsl(hex) {
+  const n = parseInt(String(hex).slice(1), 16);
+  const r = ((n >> 16) & 255) / 255;
+  const g = ((n >> 8) & 255) / 255;
+  const b = (n & 255) / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  const d = max - min;
+  let h = 0;
+  let s = 0;
+  if (d > 0) {
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) / 6;
+    else if (max === g) h = ((b - r) / d + 2) / 6;
+    else h = ((r - g) / d + 4) / 6;
+  }
+  return [h * 360, s, l];
+}
+
+function hslCss(h, s, l) {
+  const hh = (((h % 360) + 360) % 360) / 360;
+  const ss = Math.max(0, Math.min(1, s));
+  const ll = Math.max(0, Math.min(1, l));
+  // بنرجّع hex مش hsl(): دالة shade() في نفس الملف بتقرا hex و rgb بس
+  const hue2rgb = (p, q, t) => {
+    let tt = t;
+    if (tt < 0) tt += 1;
+    if (tt > 1) tt -= 1;
+    if (tt < 1 / 6) return p + (q - p) * 6 * tt;
+    if (tt < 1 / 2) return q;
+    if (tt < 2 / 3) return p + (q - p) * (2 / 3 - tt) * 6;
+    return p;
+  };
+  let r;
+  let g;
+  let b;
+  if (ss === 0) {
+    r = ll;
+    g = ll;
+    b = ll;
+  } else {
+    const q = ll < 0.5 ? ll * (1 + ss) : ll + ss - ll * ss;
+    const p = 2 * ll - q;
+    r = hue2rgb(p, q, hh + 1 / 3);
+    g = hue2rgb(p, q, hh);
+    b = hue2rgb(p, q, hh - 1 / 3);
+  }
+  const hex = (v) => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, '0');
+  return `#${hex(r)}${hex(g)}${hex(b)}`;
+}
+
+function alphaScale(color, k) {
+  const m = String(color).match(/rgba?\(([^)]+)\)/);
+  if (!m) return color;
+  const parts = m[1].split(',').map((v) => v.trim());
+  if (parts.length < 4) return color;
+  const a = Math.max(0, Math.min(1, parseFloat(parts[3]) * k));
+  return `rgba(${parts[0]},${parts[1]},${parts[2]},${a.toFixed(3)})`;
+}
+
+/** اللون الافتراضي للسايل بالدرجات، عشان السلايدر يبدأ من مكانه الصح */
+export function fluidHue(key) {
+  const base = FLUIDS[key] || FLUIDS.river;
+  const top = (base.top || RIVER_TOP)[0];
+  return hexToHsl(top)[0];
+}
+
+/** الكثافة الافتراضية 0..1 (من مدى الموجة) */
+export function fluidDensity(key) {
+  const base = FLUIDS[key] || FLUIDS.river;
+  return Math.max(0, Math.min(1, (base.amp - 0.4) / 1.5));
+}
+
+export function mixFluid(key, hue, density) {
+  const base = FLUIDS[key] || FLUIDS.river;
+  const fl = { ...base };
+  const d = density == null ? null : Math.max(0, Math.min(1, density));
+  if (d != null) {
+    fl.amp = 0.4 + d * 1.5;
+    fl.speed = base.speed * (0.8 + d * 0.45);
+    const k = 0.4 + d * 1.25;
+    fl.shimmer = alphaScale(base.shimmer, k);
+    fl.shimmer2 = alphaScale(base.shimmer2, k);
+    fl.foamColor = alphaScale(base.foamColor, 0.45 + d * 1.15);
+    fl.foam = base.foam && d > 0.1;
+  }
+  if (hue != null && Number.isFinite(hue)) {
+    const [h0, s, l] = hexToHsl((base.top || RIVER_TOP)[0]);
+    const sat = s < 0.08 ? 0.34 : s;
+    fl.top = [hslCss(hue, sat, l), hslCss(hue, Math.min(1, sat * 1.04), Math.max(0.12, l - 0.14))];
+    fl.deep = hslCss(hue, Math.min(1, sat * 0.92), Math.max(0.1, l - 0.28));
+    void h0;
+  }
+  return fl;
+}
+
 /* ------------------------------------------------------------- أدوات رسم --- */
 
 export function seeded(seed) {
@@ -1439,7 +1541,7 @@ export function mapBounds(width, height) {
  */
 export function buildStatic(width, height, cells, preset, fluid) {
   const pal = PRESETS[preset];
-  const fl = FLUIDS[fluid] || FLUIDS.river;
+  const fl = typeof fluid === 'string' ? (FLUIDS[fluid] || FLUIDS.river) : (fluid || FLUIDS.river);
   const bounds = mapBounds(width, height);
   const canvas = document.createElement('canvas');
   const scale = Math.min(2, window.devicePixelRatio || 1);

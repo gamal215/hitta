@@ -15,6 +15,8 @@ const state = {
   cells: null,
   preset: 'noon',
   fluid: 'river',
+  hue: null,          // null = لون السايل الأصلي
+  density: null,      // null = كثافة السايل الأصلية
   brush: 'h',
   undo: [],
   walkers: [],
@@ -49,12 +51,17 @@ function setGrid(grid) {
   rebuild();
 }
 
+/* السايل الحالي: السايل الأصلي + اللي المستخدم حرّكه في السلايدرين */
+function curFluid() {
+  return art.mixFluid(state.fluid, state.hue, state.density);
+}
+
 function rebuild() {
   const height = state.grid.length;
   const width = state.grid[0].length;
   const out = resolve(state.grid, RULES);
   state.cells = out.cells;
-  statics = art.buildStatic(width, height, out.cells, state.preset, state.fluid);
+  statics = art.buildStatic(width, height, out.cells, state.preset, curFluid());
 
   state.waterTiles = [];
   state.houses = [];
@@ -425,22 +432,6 @@ function updateLife(dt) {
   }
 
   // فراخ بتلقط في حوش البيوت
-  // فانوس في إيد اللي ماشي بالليل
-  if (pal.night) {
-    for (const walker of state.walkers) {
-      const { cx, cy } = art.tileCenter(walker.fx, walker.fy);
-      const lx = cx + dx + (walker.dir === -1 ? -6 : 6);
-      const ly = cy + dy - 6;
-      const fl = 0.8 + 0.2 * Math.sin(state.t * 3.1 + walker.fx * 1.7);
-      art.drawGlow(ctx, lx, ly, 17, 0.62 * fl);
-      art.drawLampPool(ctx, lx, cy + dy + 3, 14, 5.5, 0.24 * fl);
-      ctx.fillStyle = 'rgba(255, 236, 170, .95)';
-      ctx.beginPath();
-      ctx.arc(lx, ly, 1.4, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-
   for (const hen of state.chickens || []) {
     hen.phase += dt * 6;
     hen.wait -= dt;
@@ -925,7 +916,7 @@ function render() {
 
   // لمعة المية: طبقتين بتتحركوا في اتجاهين — نفس النظام لكل السوائل،
   // الفرق في اللون والكثافة (مدى الموجة وسرعتها) اللي جايين من FLUIDS.
-  const fluid = art.FLUIDS[state.fluid] || art.FLUIDS.river;
+  const fluid = curFluid();
   ctx.lineCap = 'round';
   for (const tile of state.waterTiles) {
     const { cx, cy } = art.tileCenter(tile.x, tile.y);
@@ -1040,6 +1031,24 @@ function render() {
     else art.drawWalker(ctx, cx + dx, cy - 2 + dy, walker.phase, walker.coat, dir, walker.gait ?? 1);
   }
 
+  // فانوس في إيد اللي ماشي بالليل: ده رسم، مكانه هنا مش في التحديث.
+  // (كان متحطّ غلط جوه updateLife، وكان بيكسر الحلقة كلها من أول فريم.)
+  if (pal.night) {
+    for (const walker of state.walkers) {
+      const { cx, cy } = art.tileCenter(walker.fx, walker.fy);
+      const dir = walker.dir || 1;
+      const lx = cx + dx + (dir === -1 ? -6 : 6);
+      const ly = cy + dy - 6;
+      const fl = 0.8 + 0.2 * Math.sin(state.t * 3.1 + walker.fx * 1.7);
+      art.drawGlow(ctx, lx, ly, 17, 0.62 * fl);
+      art.drawLampPool(ctx, lx, cy + dy + 3, 14, 5.5, 0.24 * fl);
+      ctx.fillStyle = 'rgba(255, 236, 170, .95)';
+      ctx.beginPath();
+      ctx.arc(lx, ly, 1.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
   for (const hen of state.chickens || []) {
     const { cx, cy } = art.tileCenter(hen.x, hen.y);
     art.drawChicken(ctx, cx + dx, cy + 2 + dy, hen.phase, hen.kind);
@@ -1080,7 +1089,7 @@ function frame(now) {
 
 function save() {
   try {
-    localStorage.setItem(STORE_KEY, JSON.stringify({ map: encode(state.grid), preset: state.preset, fluid: state.fluid }));
+    localStorage.setItem(STORE_KEY, JSON.stringify({ map: encode(state.grid), preset: state.preset, fluid: state.fluid, hue: state.hue, density: state.density }));
   } catch {
     /* التخزين مقفول؟ مفيش مشكلة، اللعبة شغالة */
   }
@@ -1094,6 +1103,8 @@ function load() {
     const grid = decode(data.map);
     if (data.preset && PRESETS.includes(data.preset)) state.preset = data.preset;
     if (data.fluid && art.FLUID_KEYS.includes(data.fluid)) state.fluid = data.fluid;
+    if (Number.isFinite(data.hue)) state.hue = data.hue;
+    if (Number.isFinite(data.density)) state.density = data.density;
     return grid;
   } catch {
     return null;
@@ -1129,14 +1140,60 @@ function setBrush(key) {
   for (const button of document.querySelectorAll('.brush')) {
     button.setAttribute('aria-pressed', String(button.dataset.key === key));
   }
+  syncWaterPanel();
 }
 
 function setFluid(key) {
   state.fluid = key;
+  // السايل الجديد بيبدأ من ألوانه وكثافته الأصلية
+  state.hue = null;
+  state.density = null;
   const label = document.getElementById('fluidLabel');
   if (label) label.textContent = art.FLUIDS[key].name;
+  syncWaterPanel();
   rebuild();
   save();
+}
+
+/* سلايدرين للمية: اللون والكثافة. اللون بيدوّر نفس تشبّع السايل، والكثافة
+   بتزوّد الموجة واللمعة والرغاوي. كل حاجة بتترسم من نفس نظام FLUIDS. */
+let waterRebuildQueued = false;
+function queueRebuild() {
+  if (waterRebuildQueued) return;
+  waterRebuildQueued = true;
+  requestAnimationFrame(() => {
+    waterRebuildQueued = false;
+    rebuild();
+  });
+}
+
+function waterSwatch() {
+  const fl = curFluid();
+  const pal = art.PRESETS[state.preset];
+  return (fl.top && fl.top[0]) || pal.water[0];
+}
+
+function syncWaterPanel() {
+  const panel = document.getElementById('waterPanel');
+  if (!panel) return;
+  panel.hidden = state.brush !== 'w';
+  document.body.classList.toggle('water-open', state.brush === 'w');
+  const hueRange = document.getElementById('hueRange');
+  const densRange = document.getElementById('densRange');
+  const hueOut = document.getElementById('hueOut');
+  const densOut = document.getElementById('densOut');
+  const baseHue = art.fluidHue(state.fluid);
+  const baseDens = art.fluidDensity(state.fluid);
+  if (hueRange && document.activeElement !== hueRange) {
+    hueRange.value = String(Math.round(state.hue == null ? baseHue : state.hue));
+  }
+  if (densRange && document.activeElement !== densRange) {
+    densRange.value = String(Math.round((state.density == null ? baseDens : state.density) * 100));
+  }
+  if (hueOut) hueOut.style.background = waterSwatch();
+  if (densOut) densOut.textContent = `${Math.round((state.density == null ? baseDens : state.density) * 100)}%`;
+  const reset = document.getElementById('waterReset');
+  if (reset) reset.hidden = state.hue == null && state.density == null;
 }
 
 function setPreset(name) {
@@ -1186,6 +1243,38 @@ function wire() {
     fluidBtn.addEventListener('click', () => {
       const i = art.FLUID_KEYS.indexOf(state.fluid);
       setFluid(art.FLUID_KEYS[(i + 1) % art.FLUID_KEYS.length]);
+    });
+  }
+
+  const hueRange = document.getElementById('hueRange');
+  if (hueRange) {
+    hueRange.addEventListener('input', () => {
+      state.hue = Number(hueRange.value);
+      syncWaterPanel();
+      queueRebuild();
+    });
+    hueRange.addEventListener('change', save);
+  }
+
+  const densRange = document.getElementById('densRange');
+  if (densRange) {
+    densRange.addEventListener('input', () => {
+      state.density = Number(densRange.value) / 100;
+      syncWaterPanel();
+      queueRebuild();
+    });
+    densRange.addEventListener('change', save);
+  }
+
+  const waterReset = document.getElementById('waterReset');
+  if (waterReset) {
+    waterReset.addEventListener('click', () => {
+      state.hue = null;
+      state.density = null;
+      syncWaterPanel();
+      rebuild();
+      save();
+      toast(`المية رجعت ${art.FLUIDS[state.fluid].name} زي الأصل`);
     });
   }
 
@@ -1285,6 +1374,17 @@ function boot() {
   document.body.dataset.preset = state.preset;
   const fluidLabel = document.getElementById('fluidLabel');
   if (fluidLabel) fluidLabel.textContent = art.FLUIDS[state.fluid].name;
+  // ?hue=205&dens=0.7 يفتح على مية بلون وكثافة معيّنين
+  const query = new URLSearchParams(location.search);
+  const hueParam = Number(query.get('hue'));
+  if (query.has('hue') && Number.isFinite(hueParam)) state.hue = hueParam;
+  const densParam = Number(query.get('dens'));
+  if (query.has('dens') && Number.isFinite(densParam)) state.density = Math.max(0, Math.min(1, densParam));
+  const brushParam = query.get('brush');
+  if (brushParam && BRUSHES.some((b) => b.key === brushParam)) setBrush(brushParam);
+  syncWaterPanel();
+  // السلايدرين بيغيّروا لون البلاطات المرسومة، فلازم نعيد رسم الأرض بعد ما نقراهم
+  if (query.has('hue') || query.has('dens')) rebuild();
   layout();
   const framesParam = Number(new URLSearchParams(location.search).get('frames') || 0);
   try {
