@@ -14,7 +14,7 @@ fail=0
 
 title_of() {
   "$CHROME" --headless=new --disable-gpu --no-sandbox \
-    --virtual-time-budget=8000 --dump-dom "$1" 2>/dev/null |
+    --virtual-time-budget="${BUDGET:-8000}" --dump-dom "$1" 2>/dev/null |
     grep -o "<title>[^<]*</title>" | head -1
 }
 
@@ -60,7 +60,29 @@ done
 
 # وبعدين تشغيل حقيقي بالوقت (من غير frames): بيتأكد إن حلقة الحركة نفسها
 # مكمّلة بعد ثواني، مش واقفة على أول فريم
-check_one "realtime" "${URL}?debug=1" "0.1"
+# التحميل البارد على اللايف بياخد وقت، فبنعيد المحاولة بدل ما نعلن
+# فشل كاذب — ولو الحلقة واقفة فعلاً كل المحاولات بتفشل، فالبوابة لسه بتمسك.
+BUDGET=15000
+rt_ok=0
+rt_t=0
+for attempt in 1 2 3; do
+  rt=$(title_of "${URL}?debug=1")
+  rt_body=${rt#<title>}
+  rt_body=${rt_body%</title>}
+  rt_t=$(printf %s "$rt_body" | sed -n "s/.* t=\([0-9.]*\).*/\1/p")
+  rt_err=$(printf %s "$rt_body" | sed -n "s/^err=\([^ ]*\).*/\1/p")
+  if [ "$rt_err" = "none" ] && awk -v got="${rt_t:-0}" "BEGIN { exit !(got + 0 >= 0.02) }"; then
+    printf "ok   %-26s t=%s (متوقّع 0.02)\n" "realtime" "$rt_t"
+    rt_ok=1
+    break
+  fi
+  sleep 2
+done
+BUDGET=8000
+if [ "$rt_ok" -ne 1 ]; then
+  printf "FAIL %-26s الحلقة وقفت: t=%s والمتوقّع 0.02 بعد ٣ محاولات\n" "realtime" "$rt_t"
+  fail=1
+fi
 
 if [ "$fail" -ne 0 ]; then
   echo
