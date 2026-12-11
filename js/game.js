@@ -499,18 +499,20 @@ function updateLife(dt) {
 function fit() {
   if (!statics) return;
   const narrow = vw < 560;
-  const padX = narrow ? 6 : 16;
-  const top = narrow ? Math.min(78, vh * 0.09) : Math.min(120, vh * 0.13);
+  const padX = narrow ? 4 : 16;
+  const top = narrow ? Math.min(72, vh * 0.085) : Math.min(120, vh * 0.13);
   const bottom = narrow ? Math.min(140, vh * 0.17) : Math.min(190, vh * 0.22);
   const availW = Math.max(200, vw - padX * 2);
   const availH = Math.max(160, vh - top - bottom);
   const b = statics.bounds;
-  view.base = Math.min(availW / b.w, availH / b.h);
+  // على الموبايل الجزيرة بتعدّي شوية على الجناب عشان الرمل يبقى هو الموضوع، والسما تفضل باينة فوق
+  const grow = narrow ? 1.16 : 1;
+  view.base = Math.min((availW / b.w) * grow, availH / b.h);
   view.scale = view.base * view.zoom;
   const mapW = b.w * view.scale;
   const mapH = b.h * view.scale;
   view.ox = (vw - mapW) / 2 + view.panX;
-  view.oy = top + (availH - mapH) / 2 + view.panY;
+  view.oy = top + (availH - mapH) * (narrow ? 0.34 : 0.5) + view.panY;
 }
 
 function clampPan() {
