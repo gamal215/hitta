@@ -3034,6 +3034,99 @@ export function drawHarvestMotes(ctx, x, y, p, seed, k = 1) {
   }
 }
 
+// بير القرية: دايرة حجر وحبل ودلو، بسيطة وواضحة على زوم الموبايل
+export function drawWell(ctx, x, y) {
+  ctx.fillStyle = 'rgba(58, 42, 24, .18)';
+  ctx.beginPath();
+  ctx.ellipse(x, y + 2, 15, 7, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#cfc3ab';
+  ctx.beginPath();
+  ctx.ellipse(x, y, 14, 7, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#9c8f78';
+  ctx.beginPath();
+  ctx.ellipse(x, y, 9, 4.2, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#2f3d4a';
+  ctx.beginPath();
+  ctx.ellipse(x, y + 0.6, 6.6, 2.9, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#8a6a44';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(x - 10, y - 3);
+  ctx.lineTo(x - 10, y - 17);
+  ctx.moveTo(x + 10, y - 3);
+  ctx.lineTo(x + 10, y - 17);
+  ctx.stroke();
+  ctx.fillStyle = '#b98b52';
+  ctx.beginPath();
+  ctx.moveTo(x - 14, y - 16);
+  ctx.lineTo(x, y - 24);
+  ctx.lineTo(x + 14, y - 16);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#7a5632';
+  ctx.beginPath();
+  ctx.ellipse(x, y - 12, 3, 2.2, 0, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+// سوق القرية: مظلة مخططة على عواميد وصناديق تحتها
+export function drawMarket(ctx, x, y, t = 0) {
+  const sway = Math.sin(t * 1.4) * 1.2;
+  ctx.fillStyle = 'rgba(58, 42, 24, .16)';
+  ctx.beginPath();
+  ctx.ellipse(x, y + 3, 22, 8, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#8a6a44';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(x - 16, y);
+  ctx.lineTo(x - 16, y - 20);
+  ctx.moveTo(x + 16, y);
+  ctx.lineTo(x + 16, y - 20);
+  ctx.stroke();
+  // المظلة
+  for (let i = 0; i < 5; i += 1) {
+    ctx.fillStyle = i % 2 ? '#f3e3c6' : '#c8674a';
+    ctx.beginPath();
+    const w = 9;
+    const x0 = x - 22 + i * w;
+    ctx.moveTo(x0, y - 19 + sway * (i / 4));
+    ctx.lineTo(x0 + w, y - 19 + sway * ((i + 1) / 4));
+    ctx.lineTo(x0 + w, y - 25 + sway * ((i + 1) / 4));
+    ctx.lineTo(x0, y - 25 + sway * (i / 4));
+    ctx.closePath();
+    ctx.fill();
+  }
+  // صناديق
+  ctx.fillStyle = '#c79a63';
+  ctx.fillRect(x - 13, y - 9, 11, 8);
+  ctx.fillStyle = '#a87b47';
+  ctx.fillRect(x - 13, y - 9, 11, 2.4);
+  ctx.fillStyle = '#d8b071';
+  ctx.fillRect(x + 2, y - 6, 9, 6);
+  ctx.fillStyle = '#9c7040';
+  ctx.fillRect(x + 2, y - 6, 9, 2);
+}
+
+// لمعة عملة فوق السوق
+export function drawCoinGlint(ctx, x, y, p, k = 1) {
+  const a = 1 - p;
+  if (a <= 0) return;
+  const rise = p * 18 * k;
+  ctx.fillStyle = `rgba(226, 178, 74, ${0.95 * a})`;
+  ctx.beginPath();
+  ctx.ellipse(x, y - rise, 3.2 * k, 3.2 * k, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = `rgba(255, 245, 200, ${0.9 * a})`;
+  ctx.beginPath();
+  ctx.ellipse(x - 0.8 * k, y - rise - 0.8 * k, 1.3 * k, 1.3 * k, 0, 0, Math.PI * 2);
+  ctx.fill();
+}
+
 export function drawTapMark(ctx, x, y, p, k = 1) {
   const a = 1 - p;
   if (a <= 0) return;

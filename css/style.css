@@ -341,6 +341,9 @@ body.painted .hint { opacity: 0; }
 }
 
 .goal-dots i.on { background: #a8763c; }
+
+.goal-dots.many { gap: 2px; }
+.goal-dots.many i { width: 4px; height: 4px; }
 .goal-dots i.now { background: #6b4a2a; box-shadow: 0 0 0 2px rgba(168, 118, 60, .22); }
 
 /* الفرشاة اللي الخطوة الحالية محتاجاها بتلمع */

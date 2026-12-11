@@ -30,7 +30,12 @@ const state = {
   dust: [],
   taps: [],
   harvest: [],
+  coins: [],
   goal: 0,
+  market: null,
+  well: null,
+  coinCount: 0,
+  coinAt: 0,
   birds: [],
   waterTiles: [],
   houses: [],
@@ -596,6 +601,8 @@ function paint(x, y) {
     document.body.classList.add('painted');
   }
   checkGoal(x, y);
+  checkMilestone();
+  if (state.goal >= GOALS.length) renderGoal();
 }
 
 canvas.addEventListener('pointerdown', (event) => {
@@ -806,6 +813,14 @@ function update(dt) {
       if (cs.x > 1.35) { cs.x = -0.35; cs.y = Math.random(); }
     }
   }
+  if (state.market && state.t > state.coinAt) {
+    state.coinAt = state.t + 4 + Math.random() * 3;
+    state.coinCount += 1;
+    const ctr = art.tileCenter(state.market.x, state.market.y);
+    state.coins.push({ x: ctr.cx + (Math.random() - 0.5) * 12, y: ctr.cy - 12, t0: null });
+    if (state.coins.length > 6) state.coins.shift();
+    if (state.coinCount % 3 === 0) renderGoal();
+  }
   updateFog(dt);
   updateLife(dt);
   sound.tickSound(dt);
@@ -895,6 +910,16 @@ function render() {
   const dx = -b.minX;
   const dy = -b.minY;
   ctx.drawImage(statics.canvas, 0, 0, b.w, b.h);
+
+  // البير والسوق: بيظهروا لما القرية توصل عشرة بيوت
+  if (state.well) {
+    const w = art.tileCenter(state.well.x, state.well.y);
+    art.drawWell(ctx, w.cx, w.cy);
+  }
+  if (state.market) {
+    const m = art.tileCenter(state.market.x, state.market.y);
+    art.drawMarket(ctx, m.cx, m.cy, state.t);
+  }
 
   // موجة النسيم على الزرع
   art.drawCropRipple(ctx, state.greenTiles, state.t, state.gust || 0.5, dx, dy);
@@ -1000,6 +1025,16 @@ function render() {
     for (const d of state.taps) {
       if (d.t0 === null) d.t0 = state.t;
       art.drawTapMark(ctx, d.x + dx, d.y + dy, (state.t - d.t0) / 0.34, tk);
+    }
+  }
+
+  // عملات فوق السوق
+  if (state.coins.length) {
+    state.coins = state.coins.filter((c) => c.t0 === null || state.t - c.t0 < 1.1);
+    const ck = 1 / (s || 1);
+    for (const c of state.coins) {
+      if (c.t0 === null) c.t0 = state.t;
+      art.drawCoinGlint(ctx, c.x + dx, c.y + dy, (state.t - c.t0) / 1.1, ck);
     }
   }
 
@@ -1394,6 +1429,46 @@ function countTiles(kind) {
   return n;
 }
 
+const VILLAGE_GOAL = 10;
+
+function arabicNum(n) {
+  return String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
+}
+
+function houseCount() {
+  return countTiles('h');
+}
+
+// مكان فاضي على الأرض عشان البير أو السوق
+function freeSpot(nearX, nearY, minDist) {
+  let best = null;
+  let bestD = 1e9;
+  state.grid.forEach((row, y) => row.forEach((kind, x) => {
+    if (kind !== '.' && kind !== 't') return;
+    const d = Math.hypot(x - nearX, y - nearY);
+    if (d < minDist) return;
+    if (d < bestD) { bestD = d; best = { x, y }; }
+  }));
+  return best;
+}
+
+// عشرة بيوت: القرية بتبقى قرية، البير والسوق بيظهروا والسوق يبدأ يجيب فلوس
+function checkMilestone() {
+  if (state.market || houseCount() < VILLAGE_GOAL) return;
+  const houses = [];
+  state.grid.forEach((row, y) => row.forEach((kind, x) => { if (kind === 'h') houses.push({ x, y }); }));
+  const mid = houses[Math.floor(houses.length / 2)] || { x: 9, y: 7 };
+  const well = freeSpot(mid.x, mid.y, 1.2);
+  const market = freeSpot(mid.x, mid.y, 3);
+  state.well = well;
+  state.market = market;
+  const ctr = market ? art.tileCenter(market.x, market.y) : art.tileCenter(mid.x, mid.y);
+  state.harvest.push({ x: ctr.cx, y: ctr.cy, t0: null, seed: 1.1 });
+  state.coinAt = state.t + 4;
+  sound.arriveChime();
+  renderGoal(true);
+}
+
 function renderGoal(justDone) {
   const box = document.getElementById('goal');
   const dots = document.getElementById('goalDots');
@@ -1401,9 +1476,26 @@ function renderGoal(justDone) {
   if (!box || !dots || !text) return;
   for (const b of document.querySelectorAll('.brush')) b.classList.remove('need');
   if (state.goal >= GOALS.length) {
-    box.classList.add('done');
+    // بعد الخطوات: هدف القرية، والعدد باين عشان اللاعب يعرف فاضل كام
+    const n = houseCount();
+    box.classList.remove('done');
+    if (state.market) {
+      text.textContent = `السوق شغال · ${arabicNum(state.coinCount)} دخل`;
+      dots.classList.add('many');
+      dots.innerHTML = '';
+    } else {
+      text.textContent = `القرية ${arabicNum(Math.min(n, VILLAGE_GOAL))}/${arabicNum(VILLAGE_GOAL)} بيت`;
+      dots.classList.add('many');
+      dots.innerHTML = Array.from({ length: VILLAGE_GOAL }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('');
+    }
+    if (justDone) {
+      box.classList.remove('pop');
+      void box.offsetWidth;
+      box.classList.add('pop');
+    }
     return;
   }
+  dots.classList.remove('many');
   const g = GOALS[state.goal];
   text.textContent = g.text;
   dots.innerHTML = GOALS.map((_, i) => `<i class="${i < state.goal ? 'on' : i === state.goal ? 'now' : ''}"></i>`).join('');
