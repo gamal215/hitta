@@ -110,6 +110,26 @@ export function buildThunk(pitch = 1) {
   osc.stop(now + 0.2);
 }
 
+/** نغمة صغيرة أول ما ساكن يوصل: علامة إن البيت بقى فيه ناس. */
+export function arriveChime() {
+  if (!ac || muted) return;
+  const now = ac.currentTime;
+  [523.25, 783.99].forEach((freq, i) => {
+    const at = now + i * 0.11;
+    const osc = ac.createOscillator();
+    const gain = ac.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, at);
+    gain.gain.setValueAtTime(0.0001, at);
+    gain.gain.exponentialRampToValueAtTime(0.055, at + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.34);
+    osc.connect(gain);
+    gain.connect(master);
+    osc.start(at);
+    osc.stop(at + 0.36);
+  });
+}
+
 function chirp() {
   const now = ac.currentTime;
   const base = 2100 + Math.random() * 1400;

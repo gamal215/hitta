@@ -1,7 +1,7 @@
 /* حِتّة — اللعبة: الحالة، الكاميرا، اللمس، الحلقة. © جمال أيمن */
 
 import { parse, resolve, encode, decode, clone, EMPTY } from './jiwar.js';
-import { BRUSHES, RULES, RULE_NOTES, DEFAULT_MAP } from './rules.js';
+import { BRUSHES, RULES, RULE_NOTES, DEFAULT_MAP, FIRST_MAP } from './rules.js';
 import * as art from './art.js';
 import * as sound from './sound.js';
 
@@ -822,6 +822,15 @@ function update(dt) {
       walker.gait = 0;
       continue;
     }
+    if (walker.zone && !walker.arrived) {
+      const near = Math.hypot(walker.fx - walker.zone.x, walker.fy - walker.zone.y);
+      if (near < 1.4) {
+        walker.arrived = true;
+        const ctr = art.tileCenter(Math.round(walker.fx), Math.round(walker.fy));
+        state.dust.push({ x: ctr.cx, y: ctr.cy + 3, t0: null, seed: walker.phase });
+        sound.arriveChime();
+      }
+    }
     if (dist < 0.03) {
       walker.fx = walker.tx;
       walker.fy = walker.ty;
@@ -1443,7 +1452,7 @@ function nextStep(walker) {
 function bringFolk(tx, ty, spread = 2.2) {
   // الساكن بيوصل من بعيد ويمشي لحد المكان، فالحركة نفسها هي الخبر
   let spot = null;
-  for (let r = 6; r >= 1 && !spot; r -= 1) {
+  for (let r = 3; r >= 1 && !spot; r -= 1) {
     const ring = [];
     for (let dx = -r; dx <= r; dx += 1) {
       for (let dy = -r; dy <= r; dy += 1) {
@@ -1461,7 +1470,7 @@ function bringFolk(tx, ty, spread = 2.2) {
     ty: spot.y,
     px: spot.x,
     py: spot.y,
-    speed: 0.42 + Math.random() * 0.3,
+    speed: 0.6 + Math.random() * 0.25,
     phase: Math.random() * 6,
     coat: COATS[Math.floor(Math.random() * COATS.length)],
     zone: { x: tx, y: ty, r: spread },
@@ -1474,7 +1483,9 @@ function completeGoal(g, x, y) {
   state.goal += 1;
   renderGoal(true);
   if (g.reward === 'folk') {
-    bringFolk(x, y, 2.2);
+    // اتنين مش واحد: على زوم الموبايل شخص واحد بيضيع
+    bringFolk(x, y, 2.4);
+    bringFolk(x, y, 2.4);
     const ctr = art.tileCenter(x, y);
     state.harvest.push({ x: ctr.cx, y: ctr.cy, t0: null, seed: (x * 1.7 + y * 2.9) % 6.28 });
   }
@@ -1752,7 +1763,8 @@ function boot() {
   // ?time=night يفتح على وقت معيّن، زي ?fluid=
   const timeParam = new URLSearchParams(location.search).get('time');
   if (timeParam && PRESETS.includes(timeParam)) state.preset = timeParam;
-  setGrid(saved || parse(DEFAULT_MAP.join('\n')));
+  // أول تشغيل: جزيرة شبه فاضية، والقرية الكاملة تبقى هي اللي اللاعب بيبنيها
+  setGrid(saved || parse(FIRST_MAP.join('\n')));
   document.getElementById('timeLabel').textContent = PRESET_NAMES[state.preset];
   document.body.dataset.preset = state.preset;
   const fluidLabel = document.getElementById('fluidLabel');

@@ -54,6 +54,24 @@ export const RULE_NOTES = {
   shore: 'رمل على حافة المية يطلع عليه قصب',
 };
 
+// أول تشغيل: جزيرة شبه فاضية — اللاعب هو اللي يبني القرية
+export const FIRST_MAP = [
+  'wwsttttttttttttttt',
+  'wwsttttttttttttttt',
+  'wwsttttttttttttttt',
+  'wwsttthhhptttttttt',
+  'wwsttttttttttttttt',
+  'wwsttttttttttttttt',
+  'wwstttptttthhttttt',
+  'wwsttttttttttttttt',
+  'wwsttttttttttttttt',
+  'wwsttttttttttttttt',
+  'wwsttttttttttttttt',
+  'wwsttttttttttttttt',
+  'wwsttttttttttttttt',
+  'wwsttttttttttttttt',
+];
+
 export const DEFAULT_MAP = [
   'wwsttttttttttttttt',
   'wwstttttrttttttttt',
