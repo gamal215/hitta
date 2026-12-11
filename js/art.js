@@ -3007,6 +3007,36 @@ export function drawDragonfly(ctx, x, y, t, seed) {
 }
 
 /** غبار خفيف بيطلع من الأرض أول ما تحط حاجة: حلقة بتتوسّع وحبيبات بتطير. */
+export function drawTapMark(ctx, x, y, p, k = 1) {
+  const a = 1 - p;
+  if (a <= 0) return;
+  // لمسة على بلاطة مش بتتغيّر: معيّن بيفتح ويخفّ + نقطة في النص، مختلف عن غبار البناء
+  const sc = 0.78 + p * 0.42;
+  const hw = 32 * sc * k;
+  const hh = 16 * sc * k;
+  const diamond = () => {
+    ctx.beginPath();
+    ctx.moveTo(x - hw, y);
+    ctx.lineTo(x, y - hh);
+    ctx.lineTo(x + hw, y);
+    ctx.lineTo(x, y + hh);
+    ctx.closePath();
+  };
+  // هالة فاتحة تحت الخط الغامق عشان تبان على الرملة وعلى البيت
+  ctx.strokeStyle = `rgba(255, 251, 238, ${0.68 * a})`;
+  ctx.lineWidth = 3.6 * k;
+  diamond();
+  ctx.stroke();
+  ctx.strokeStyle = `rgba(64, 45, 25, ${0.55 * a})`;
+  ctx.lineWidth = 1.7 * k;
+  diamond();
+  ctx.stroke();
+  ctx.fillStyle = `rgba(255, 251, 238, ${0.6 * a})`;
+  ctx.beginPath();
+  ctx.arc(x, y, (2.6 - 1.8 * p) * k, 0, Math.PI * 2);
+  ctx.fill();
+}
+
 export function drawDustPuff(ctx, x, y, p, seed, k = 1) {
   const a = 1 - p;
   if (a <= 0) return;

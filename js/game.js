@@ -28,6 +28,7 @@ const state = {
   windAt: 0,
   puffs: [],
   dust: [],
+  taps: [],
   birds: [],
   waterTiles: [],
   houses: [],
@@ -569,11 +570,11 @@ function beginStroke() {
 
 function paint(x, y) {
   if (state.grid[y][x] === state.brush) return;
+  const ctr = art.tileCenter(x, y);
   state.grid[y][x] = state.brush;
   const pitches = { h: 1, r: 1.12, f: 0.92, p: 1.2, w: 0.82, s: 1.05, t: 0.95, '.': 0.7 };
   sound.buildThunk(pitches[state.brush] || 1);
   buzz(7);
-  const ctr = art.tileCenter(x, y);
   state.dust.push({ x: ctr.cx, y: ctr.cy + 3, t0: null, seed: ((x * 1.7 + y * 2.3) % 6.28) });
   if (state.dust.length > 24) state.dust.shift();
   if (painting) {
@@ -612,7 +613,17 @@ canvas.addEventListener('pointerdown', (event) => {
   painting = true;
   beginStroke();
   const tile = tileFromPoint(event.clientX, event.clientY);
-  if (tile) paint(tile.x, tile.y);
+  if (tile) {
+    if (state.grid[tile.y][tile.x] === state.brush) {
+      // ضغطة على بلاطة هي أصلًا كده: بنردّ بلمسة خفيفة عشان ما تحسّش إنها ضاعت
+      const ctr = art.tileCenter(tile.x, tile.y);
+      state.taps.push({ x: ctr.cx, y: ctr.cy, t0: null });
+      if (state.taps.length > 10) state.taps.shift();
+      buzz(3);
+    } else {
+      paint(tile.x, tile.y);
+    }
+  }
 });
 
 canvas.addEventListener('pointermove', (event) => {
@@ -961,6 +972,16 @@ function render() {
     for (const d of state.dust) {
       if (d.t0 === null) d.t0 = state.t;
       art.drawDustPuff(ctx, d.x + dx, d.y + dy, (state.t - d.t0) / 0.9, d.seed, dk);
+    }
+  }
+
+  // لمسة على بلاطة مش بتتغيّر
+  if (state.taps.length) {
+    state.taps = state.taps.filter((d) => d.t0 === null || state.t - d.t0 < 0.34);
+    const tk = 1 / (s || 1);
+    for (const d of state.taps) {
+      if (d.t0 === null) d.t0 = state.t;
+      art.drawTapMark(ctx, d.x + dx, d.y + dy, (state.t - d.t0) / 0.34, tk);
     }
   }
 
