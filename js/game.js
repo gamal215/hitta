@@ -1631,7 +1631,15 @@ function renderBuy(flash) {
   if (!state.market) { btn.hidden = true; return; }
   btn.hidden = false;
   const cost = buyCost();
-  txt.textContent = `${state.street ? 'دكان جديد' : 'دكان'} · ${arabicNum(cost)} فلوس`;
+  const label = `${state.street ? 'دكان جديد' : 'دكان'} · ${arabicNum(cost)} فلوس`;
+  if (txt.textContent !== label) {
+    txt.textContent = label;
+    // الأرقام العربية بنفس العرض، فبعض المتصفحات ما بتعيدش رسم النص لوحده —
+    // الحركة دي بتجبر إعادة الرسم عشان السعر ما يفضلش قديم
+    if (btn.animate) {
+      btn.animate([{ filter: 'brightness(1)' }, { filter: 'brightness(1.08)' }, { filter: 'brightness(1)' }], { duration: 260 });
+    }
+  }
   btn.classList.toggle('off', state.coinCount < cost);
   if (flash) {
     btn.classList.remove('yes');
