@@ -3007,6 +3007,33 @@ export function drawDragonfly(ctx, x, y, t, seed) {
 }
 
 /** غبار خفيف بيطلع من الأرض أول ما تحط حاجة: حلقة بتتوسّع وحبيبات بتطير. */
+export function drawHarvestMotes(ctx, x, y, p, seed, k = 1) {
+  const a = 1 - p;
+  if (a <= 0) return;
+  // حوالين المكان اللي لسه اتغيّر: ذهبي بيطلع لفوق، علامة إن الحدث جاب حاجة
+  const glow = ctx.createRadialGradient(x, y - p * 10 * k, 0, x, y - p * 10 * k, 26 * k);
+  glow.addColorStop(0, `rgba(255, 226, 150, ${0.34 * a})`);
+  glow.addColorStop(1, 'rgba(255, 226, 150, 0)');
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(x, y - p * 10 * k, 26 * k, 0, Math.PI * 2);
+  ctx.fill();
+  for (let i = 0; i < 9; i++) {
+    const ang = seed + i * 0.72;
+    const rise = p * (20 + (i % 3) * 9) * k;
+    const gx = x + Math.cos(ang) * (6 + p * 13) * k;
+    const gy = y - rise;
+    ctx.fillStyle = `rgba(206, 158, 62, ${0.9 * a})`;
+    ctx.beginPath();
+    ctx.ellipse(gx, gy, 2.1 * k, 3.4 * k, ang * 0.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = `rgba(255, 248, 214, ${0.8 * a})`;
+    ctx.beginPath();
+    ctx.arc(gx - 0.7 * k, gy - 1.2 * k, 1.1 * k, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
 export function drawTapMark(ctx, x, y, p, k = 1) {
   const a = 1 - p;
   if (a <= 0) return;

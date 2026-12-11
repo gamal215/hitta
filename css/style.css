@@ -295,6 +295,69 @@ body[data-preset="night"] .wp-reset { background: rgba(255, 255, 255, .12); colo
 
 body.painted .hint { opacity: 0; }
 
+/* ------------------------------------------------------------------ الهدف --- */
+
+.goal {
+  position: fixed;
+  z-index: 4;
+  inset-inline: 0;
+  top: calc(56px + env(safe-area-inset-top));
+  margin: 0 auto;
+  width: max-content;
+  max-width: 88vw;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 13px 6px 10px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #fdf6e6, #f3e5c9);
+  border: 1px solid rgba(122, 88, 48, .28);
+  box-shadow: 0 3px 10px rgba(74, 51, 32, .18), inset 0 1px 0 #fffdf7;
+  color: #6b4a2a;
+  font-size: .72rem;
+  font-weight: 600;
+  letter-spacing: .01em;
+  pointer-events: none;
+  transition: opacity .45s ease, transform .45s ease;
+}
+
+.goal.done { opacity: 0; transform: translateY(-8px); }
+.goal.pop { animation: goalPop .5s ease; }
+
+@keyframes goalPop {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.07); }
+  100% { transform: scale(1); }
+}
+
+.goal-dots { display: flex; gap: 3px; }
+
+.goal-dots i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgba(122, 88, 48, .26);
+  display: block;
+}
+
+.goal-dots i.on { background: #a8763c; }
+.goal-dots i.now { background: #6b4a2a; box-shadow: 0 0 0 2px rgba(168, 118, 60, .22); }
+
+/* الفرشاة اللي الخطوة الحالية محتاجاها بتلمع */
+.brush.need .dot { animation: brushNeed 1.6s ease-in-out infinite; }
+
+@keyframes brushNeed {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(168, 118, 60, .0), inset 0 0 0 1px rgba(255, 255, 255, .5); }
+  50% { box-shadow: 0 0 0 4px rgba(168, 118, 60, .22), inset 0 0 0 1px rgba(255, 255, 255, .5); }
+}
+
+body[data-preset="night"] .goal {
+  background: linear-gradient(180deg, #4a3a2a, #3a2c20);
+  border-color: rgba(255, 238, 208, .28);
+  color: #f6e9d2;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, .35);
+}
+
 /* ------------------------------------------------------------------ الشيت --- */
 
 .sheet {
@@ -456,4 +519,8 @@ body[data-preset="night"] .brush .label { opacity: .85; }
 body.water-open .hint { bottom: calc(170px + env(safe-area-inset-bottom)); }
 @media (max-width: 560px) {
   body.water-open .hint { bottom: calc(160px + env(safe-area-inset-bottom)); }
+}
+
+@media (max-width: 380px) {
+  .goal { top: calc(48px + env(safe-area-inset-top)); font-size: .64rem; padding: 5px 10px 5px 8px; gap: 6px; }
 }

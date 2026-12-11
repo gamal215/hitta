@@ -29,6 +29,8 @@ const state = {
   puffs: [],
   dust: [],
   taps: [],
+  harvest: [],
+  goal: 0,
   birds: [],
   waterTiles: [],
   houses: [],
@@ -228,7 +230,11 @@ function spawnWalkers() {
     if (kind === 'r') roads.push({ x, y });
   }));
   const want = Math.max(0, Math.min(14, Math.round(roads.length / 3)));
-  if (state.walkers.length > want) state.walkers.length = want;
+  if (state.walkers.length > want) {
+    for (let i = state.walkers.length - 1; i >= 0 && state.walkers.length > want; i -= 1) {
+      if (!state.walkers[i].zone) state.walkers.splice(i, 1);
+    }
+  }
   while (state.walkers.length < want) {
     const spot = roads[Math.floor(Math.random() * roads.length)];
     state.walkers.push({
@@ -587,6 +593,7 @@ function paint(x, y) {
     state.painted = true;
     document.body.classList.add('painted');
   }
+  checkGoal(x, y);
 }
 
 canvas.addEventListener('pointerdown', (event) => {
@@ -819,7 +826,7 @@ function update(dt) {
       walker.fx = walker.tx;
       walker.fy = walker.ty;
       walker.v = 0;
-      if (!nextRoad(walker)) break;
+      if (!nextStep(walker)) break;
       if (Math.random() < 0.34) walker.rest = 0.45 + Math.random() * 1.5;
     } else {
       // بيبدأ من سكون ويهدى قبل ما يوصل، مش بيقف فجأة
@@ -982,6 +989,16 @@ function render() {
     for (const d of state.taps) {
       if (d.t0 === null) d.t0 = state.t;
       art.drawTapMark(ctx, d.x + dx, d.y + dy, (state.t - d.t0) / 0.34, tk);
+    }
+  }
+
+  // سنابل بتطلع من الحقل أول ما يبقى في زرع
+  if (state.harvest.length) {
+    state.harvest = state.harvest.filter((d) => d.t0 === null || state.t - d.t0 < 1.6);
+    const hk = 1 / (s || 1);
+    for (const d of state.harvest) {
+      if (d.t0 === null) d.t0 = state.t;
+      art.drawHarvestMotes(ctx, d.x + dx, d.y + dy, (state.t - d.t0) / 1.6, d.seed, hk);
     }
   }
 
@@ -1187,7 +1204,7 @@ window.__frameErrors = 0;
 window.__err = window.__err || null;
 
 function debugTitle() {
-  document.title = `err=${window.__err || 'none'} ferr=${window.__frameErrors} t=${state.t.toFixed(2)} w0=${state.walkers[0] ? state.walkers[0].fx.toFixed(2)+','+state.walkers[0].fy.toFixed(2) : 'x'} palms=${statics ? statics.movers.palms.length : 0} anim=${state.animals.length} boats=${state.riverBoats.length} walkers=${state.walkers.length} crit=${state.critters ? state.critters.length : 0} df=${state.critters ? state.critters.filter((c) => c.kind === 'dragonfly').length : 0} dust=${state.dust ? state.dust.length : 0} build=${lastBuildMs} fr=${window.__frameCount || 0} bf=${state.critters ? state.critters.filter((c) => c.kind === 'butterfly').length : 0}`;
+  document.title = `err=${window.__err || 'none'} ferr=${window.__frameErrors} t=${state.t.toFixed(2)} w0=${state.walkers[0] ? state.walkers[0].fx.toFixed(2)+','+state.walkers[0].fy.toFixed(2) : 'x'} palms=${statics ? statics.movers.palms.length : 0} anim=${state.animals.length} boats=${state.riverBoats.length} walkers=${state.walkers.length} crit=${state.critters ? state.critters.length : 0} df=${state.critters ? state.critters.filter((c) => c.kind === 'dragonfly').length : 0} dust=${state.dust ? state.dust.length : 0} hv=${state.harvest ? state.harvest.length : 0} goal=${state.goal} build=${lastBuildMs} fr=${window.__frameCount || 0} bf=${state.critters ? state.critters.filter((c) => c.kind === 'butterfly').length : 0}`;
 }
 
 function frame(now) {
@@ -1351,6 +1368,129 @@ function load() {
 }
 
 /* ------------------------------------------------------------------ الواجهة --- */
+
+/* --------------------------------------------------------- خطوات البداية --- */
+// سلسلة صغيرة بتعلّم اللعبة بالعمل: بيت بيجيب ناس، زرع بيأكلهم، طريق بيوصلهم
+const GOALS = [
+  { key: 'h', need: 1, text: 'حُط بيت', hint: 'بيجيب ساكن', reward: 'folk' },
+  { key: 'f', need: 1, text: 'حُط زرع', hint: 'بيأكل الساكن', reward: 'harvest' },
+  { key: 'r', need: 2, text: 'وصّلهم بطريق', hint: 'الطريق بيحرّك الناس' },
+];
+
+function countTiles(kind) {
+  let n = 0;
+  for (const row of state.grid) for (const k of row) if (k === kind) n += 1;
+  return n;
+}
+
+function renderGoal(justDone) {
+  const box = document.getElementById('goal');
+  const dots = document.getElementById('goalDots');
+  const text = document.getElementById('goalText');
+  if (!box || !dots || !text) return;
+  for (const b of document.querySelectorAll('.brush')) b.classList.remove('need');
+  if (state.goal >= GOALS.length) {
+    box.classList.add('done');
+    return;
+  }
+  const g = GOALS[state.goal];
+  text.textContent = g.text;
+  dots.innerHTML = GOALS.map((_, i) => `<i class="${i < state.goal ? 'on' : i === state.goal ? 'now' : ''}"></i>`).join('');
+  const brushBtn = document.querySelector(`.brush[data-key="${g.key}"]`);
+  if (brushBtn) brushBtn.classList.add('need');
+  box.classList.remove('done');
+  if (justDone) {
+    box.classList.remove('pop');
+    void box.offsetWidth;
+    box.classList.add('pop');
+  }
+}
+
+function landAt(x, y) {
+  const row = state.grid[y];
+  if (!row) return false;
+  const k = row[x];
+  return k === '.' || k === 'f' || k === 'h' || k === 'r' || k === 't';
+}
+
+// ساكن بيتمشّى حوالين مكان معيّن، مش لازم يكون في طريق
+function nextNear(walker) {
+  const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  const near = [];
+  const back = [];
+  for (const [dx, dy] of dirs) {
+    const nx = walker.tx + dx;
+    const ny = walker.ty + dy;
+    if (!landAt(nx, ny)) continue;
+    if (Math.hypot(nx - walker.zone.x, ny - walker.zone.y) > walker.zone.r) continue;
+    (walker.px === nx && walker.py === ny ? back : near).push({ x: nx, y: ny });
+  }
+  const options = near.length ? near : back;
+  if (!options.length) return false;
+  const pick = options[Math.floor(Math.random() * options.length)];
+  walker.px = walker.tx;
+  walker.py = walker.ty;
+  walker.tx = pick.x;
+  walker.ty = pick.y;
+  return true;
+}
+
+function nextStep(walker) {
+  return walker.zone ? nextNear(walker) : nextRoad(walker);
+}
+
+// ساكن جديد بيوصل ويلفّ حوالين المكان
+function bringFolk(tx, ty, spread = 2.2) {
+  // الساكن بيوصل من بعيد ويمشي لحد المكان، فالحركة نفسها هي الخبر
+  let spot = null;
+  for (let r = 6; r >= 1 && !spot; r -= 1) {
+    const ring = [];
+    for (let dx = -r; dx <= r; dx += 1) {
+      for (let dy = -r; dy <= r; dy += 1) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        if (landAt(tx + dx, ty + dy)) ring.push({ x: tx + dx, y: ty + dy });
+      }
+    }
+    if (ring.length) spot = ring[Math.floor(Math.random() * ring.length)];
+  }
+  if (!spot) spot = { x: tx, y: ty };
+  state.walkers.push({
+    fx: spot.x,
+    fy: spot.y,
+    tx: spot.x,
+    ty: spot.y,
+    px: spot.x,
+    py: spot.y,
+    speed: 0.42 + Math.random() * 0.3,
+    phase: Math.random() * 6,
+    coat: COATS[Math.floor(Math.random() * COATS.length)],
+    zone: { x: tx, y: ty, r: spread },
+  });
+  const w = state.walkers[state.walkers.length - 1];
+  nextNear(w);
+}
+
+function completeGoal(g, x, y) {
+  state.goal += 1;
+  renderGoal(true);
+  if (g.reward === 'folk') {
+    bringFolk(x, y, 2.2);
+    const ctr = art.tileCenter(x, y);
+    state.harvest.push({ x: ctr.cx, y: ctr.cy, t0: null, seed: (x * 1.7 + y * 2.9) % 6.28 });
+  }
+  if (g.reward === 'harvest') {
+    bringFolk(x, y, 1.6);
+    const ctr = art.tileCenter(x, y);
+    state.harvest.push({ x: ctr.cx, y: ctr.cy, t0: null, seed: (x * 2.1 + y * 1.3) % 6.28 });
+  }
+}
+
+function checkGoal(x, y) {
+  if (state.goal >= GOALS.length) return;
+  const g = GOALS[state.goal];
+  if (countTiles(g.key) < g.need) return;
+  completeGoal(g, x, y);
+}
 
 function toast(message) {
   const box = document.getElementById('toast');
@@ -1626,6 +1766,8 @@ function boot() {
   const brushParam = query.get('brush');
   if (brushParam && BRUSHES.some((b) => b.key === brushParam)) setBrush(brushParam);
   syncWaterPanel();
+  renderGoal();
+  if (DEBUG) window.__state = state;
   // السلايدرين بيغيّروا لون البلاطات المرسومة، فلازم نعيد رسم الأرض بعد ما نقراهم
   if (query.has('hue') || query.has('dens')) rebuild();
   layout();
