@@ -820,7 +820,8 @@ function update(dt) {
   }
   if (state.market && state.t > state.coinAt) {
     state.coinAt = state.t + 4 + Math.random() * 3;
-    state.coinCount += 1;
+    // كل دكان بيزوّد الدخل، وإلا السعر بيغلى والدخل ثابت فاللوب بتقف
+    state.coinCount += 1 + (state.shops ? state.shops.length : 0);
     const ctr = art.tileCenter(state.market.x, state.market.y);
     state.coins.push({ x: ctr.cx + (Math.random() - 0.5) * 12, y: ctr.cy - 12, t0: null });
     if (state.coins.length > 6) state.coins.shift();
@@ -1403,7 +1404,20 @@ function savePostcard() {
 
 function save() {
   try {
-    localStorage.setItem(STORE_KEY, JSON.stringify({ map: encode(state.grid), preset: state.preset, fluid: state.fluid, hue: state.hue, density: state.density }));
+    localStorage.setItem(STORE_KEY, JSON.stringify({
+      map: encode(state.grid),
+      preset: state.preset,
+      fluid: state.fluid,
+      hue: state.hue,
+      density: state.density,
+      coins: state.coinCount,
+      buys: state.buyCount,
+      shops: state.shops,
+      street: state.street,
+      streetDir: state.streetDir,
+      well: state.well,
+      market: state.market,
+    }));
   } catch {
     /* التخزين مقفول؟ مفيش مشكلة، اللعبة شغالة */
   }
@@ -1419,6 +1433,13 @@ function load() {
     if (data.fluid && art.FLUID_KEYS.includes(data.fluid)) state.fluid = data.fluid;
     if (Number.isFinite(data.hue)) state.hue = data.hue;
     if (Number.isFinite(data.density)) state.density = data.density;
+    if (Number.isFinite(data.coins)) state.coinCount = data.coins;
+    if (Number.isFinite(data.buys)) state.buyCount = data.buys;
+    if (Array.isArray(data.shops)) state.shops = data.shops;
+    if (Array.isArray(data.street)) state.street = data.street;
+    if (data.streetDir) state.streetDir = data.streetDir;
+    if (data.well) state.well = data.well;
+    if (data.market) state.market = data.market;
     return grid;
   } catch {
     return null;
@@ -1506,7 +1527,7 @@ function checkMilestone() {
 
 // عشرين بيت: شارع تاني بيتشق، ودكاكين بتفتح عليه
 function checkTown() {
-  if (state.shops || !state.market || houseCount() < TOWN_GOAL) return;
+  if (state.street || !state.market || houseCount() < TOWN_GOAL) return;
   const houses = [];
   state.grid.forEach((row, y) => row.forEach((kind, x) => { if (kind === 'h') houses.push({ x, y }); }));
   const mid = houses[Math.floor(houses.length / 2)] || { x: 9, y: 7 };
@@ -1550,7 +1571,7 @@ function checkTown() {
       break;
     }
   }
-  state.shops = shops;
+  state.shops = (state.shops || []).concat(shops);
   state.street = street;
   state.streetDir = { x: street[1].x - street[0].x, y: street[1].y - street[0].y };
   rebuild();
@@ -1579,10 +1600,10 @@ function renderBuy(flash) {
   const btn = document.getElementById('buyBtn');
   const txt = document.getElementById('buyText');
   if (!btn || !txt) return;
-  if (!state.shops || !state.shops.length) { btn.hidden = true; return; }
+  if (!state.market) { btn.hidden = true; return; }
   btn.hidden = false;
   const cost = buyCost();
-  txt.textContent = `دكان جديد · ${arabicNum(cost)} فلوس`;
+  txt.textContent = `${state.street ? 'دكان جديد' : 'دكان'} · ${arabicNum(cost)} فلوس`;
   btn.classList.toggle('off', state.coinCount < cost);
   if (flash) {
     btn.classList.remove('yes');
@@ -1593,7 +1614,8 @@ function renderBuy(flash) {
 
 // شراء دكان: الفلوس بتنقص والشارع بيطول ودكان جديد بيفتح
 function buyShop() {
-  if (!state.shops || !state.shops.length) return;
+  if (!state.market) return;
+  if (!state.shops) state.shops = [];
   const cost = buyCost();
   if (state.coinCount < cost) {
     buzz(9);
@@ -1609,6 +1631,25 @@ function buyShop() {
   };
   state.coinCount -= cost;
   state.buyCount += 1;
+  if (!state.street) {
+    // قبل الشارع: الدكان بيقف جنب السوق على أرض فاضية
+    const spot = freeSpot(state.market.x, state.market.y, 1.4);
+    state.coinCount -= cost;
+    state.buyCount += 1;
+    if (spot) {
+      state.shops.push({ x: spot.x, y: spot.y, kind: state.shops.length % 3 });
+      const c0 = art.tileCenter(spot.x, spot.y);
+      for (let i = 0; i < 6; i += 1) {
+        const a0 = (i / 6) * Math.PI * 2;
+        state.dust.push({ x: c0.cx + Math.cos(a0) * 16, y: c0.cy + Math.sin(a0) * 8 + 2, t0: null, seed: i * 1.9 });
+      }
+    }
+    sound.villageChime();
+    renderCash(true);
+    renderBuy(true);
+    renderGoal();
+    return;
+  }
   const dir = state.streetDir || { x: 1, y: 0 };
   const last = state.street ? state.street[state.street.length - 1] : null;
   const grown = [];
@@ -1682,7 +1723,7 @@ function renderGoal(justDone) {
     // بعد الخطوات: هدف القرية، والعدد باين عشان اللاعب يعرف فاضل كام
     const n = houseCount();
     box.classList.remove('done');
-    if (state.shops && state.shops.length) {
+    if (state.street) {
       text.textContent = `الشارع شغال · ${arabicNum(state.coinCount)} دخل`;
       dots.classList.add('many');
       dots.innerHTML = '';
@@ -2084,7 +2125,21 @@ function boot() {
   const brushParam = query.get('brush');
   if (brushParam && BRUSHES.some((b) => b.key === brushParam)) setBrush(brushParam);
   syncWaterPanel();
+  // خريطة محفوظة: التاج لازم يرجع لخطوته الصح مش يبدأ من الأول
+  {
+    let g = 0;
+    if (countTiles('h') >= GOALS[0].need) g = 1;
+    if (g === 1 && countTiles('f') >= GOALS[1].need) g = 2;
+    if (g === 2 && countTiles('r') >= GOALS[2].need) g = 3;
+    state.goal = Math.max(state.goal, g);
+    if (state.market) state.goal = GOALS.length;
+  }
+  // خريطة محفوظة: البير والسوق والدكاكين لازم يرجعوا من غير ما اللاعب يلمس حاجة
+  checkMilestone();
+  checkTown();
   renderGoal();
+  renderCash(false);
+  renderBuy(false);
   if (DEBUG) window.__state = state;
   // السلايدرين بيغيّروا لون البلاطات المرسومة، فلازم نعيد رسم الأرض بعد ما نقراهم
   if (query.has('hue') || query.has('dens')) rebuild();
