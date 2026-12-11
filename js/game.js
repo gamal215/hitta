@@ -819,7 +819,7 @@ function update(dt) {
     const ctr = art.tileCenter(state.market.x, state.market.y);
     state.coins.push({ x: ctr.cx + (Math.random() - 0.5) * 12, y: ctr.cy - 12, t0: null });
     if (state.coins.length > 6) state.coins.shift();
-    if (state.coinCount % 3 === 0) renderGoal();
+    renderGoal();
   }
   updateFog(dt);
   updateLife(dt);
