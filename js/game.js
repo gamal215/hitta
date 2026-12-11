@@ -914,11 +914,11 @@ function render() {
   // البير والسوق: بيظهروا لما القرية توصل عشرة بيوت
   if (state.well) {
     const w = art.tileCenter(state.well.x, state.well.y);
-    art.drawWell(ctx, w.cx, w.cy);
+    art.drawWell(ctx, w.cx + dx, w.cy + dy);
   }
   if (state.market) {
     const m = art.tileCenter(state.market.x, state.market.y);
-    art.drawMarket(ctx, m.cx, m.cy, state.t);
+    art.drawMarket(ctx, m.cx + dx, m.cy + dy, state.t);
   }
 
   // موجة النسيم على الزرع
