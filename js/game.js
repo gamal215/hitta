@@ -819,9 +819,9 @@ function update(dt) {
     }
   }
   if (state.market && state.t > state.coinAt) {
-    state.coinAt = state.t + 4 + Math.random() * 3;
+    state.coinAt = state.t + 3.5 + Math.random() * 2;
     // كل دكان بيزوّد الدخل، وإلا السعر بيغلى والدخل ثابت فاللوب بتقف
-    state.coinCount += 1 + Math.floor((state.shops ? state.shops.length : 0) / 2);
+    state.coinCount += 2 + (state.shops ? state.shops.length : 0);
     const ctr = art.tileCenter(state.market.x, state.market.y);
     state.coins.push({ x: ctr.cx + (Math.random() - 0.5) * 12, y: ctr.cy - 12, t0: null });
     if (state.coins.length > 6) state.coins.shift();
@@ -1620,7 +1620,8 @@ function checkTown() {
 }
 
 function buyCost() {
-  return BUY_BASE + state.buyCount * 5;
+  // السعر بيغلى ١.٥× مع كل دكان: ١٠، ١٥، ٢٣، ٣٤، ٥١…
+  return Math.round(BUY_BASE * Math.pow(1.5, state.buyCount));
 }
 
 // زرار الشراء: بيبان بعد ما الشارع يفتح، وسعره بيغلى مع كل دكان
@@ -1631,15 +1632,7 @@ function renderBuy(flash) {
   if (!state.market) { btn.hidden = true; return; }
   btn.hidden = false;
   const cost = buyCost();
-  const label = `${state.street ? 'دكان جديد' : 'دكان'} · ${arabicNum(cost)} فلوس`;
-  if (txt.textContent !== label) {
-    txt.textContent = label;
-    // الأرقام العربية بنفس العرض، فبعض المتصفحات ما بتعيدش رسم النص لوحده —
-    // الحركة دي بتجبر إعادة الرسم عشان السعر ما يفضلش قديم
-    if (btn.animate) {
-      btn.animate([{ filter: 'brightness(1)' }, { filter: 'brightness(1.08)' }, { filter: 'brightness(1)' }], { duration: 260 });
-    }
-  }
+  txt.textContent = `${state.street ? 'دكان جديد' : 'دكان'} · ${arabicNum(cost)} فلوس`;
   btn.classList.toggle('off', state.coinCount < cost);
   if (flash) {
     btn.classList.remove('yes');
