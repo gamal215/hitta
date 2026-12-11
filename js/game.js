@@ -1621,6 +1621,14 @@ function openStreet() {
 }
 
 // دخل التكة الواحدة — الرقم اللي اللاعب بيحسب عليه
+function pulseGoal() {
+  const box = document.getElementById('goal');
+  if (!box) return;
+  box.classList.remove('up');
+  void box.offsetWidth;
+  box.classList.add('up');
+}
+
 function incomePerTick() {
   return 2 + 2 * (state.shops ? state.shops.length : 0);
 }
@@ -1684,6 +1692,7 @@ function buyShop() {
     renderCash(true);
     renderBuy(true);
     renderGoal();
+    pulseGoal();
     save();
     return;
   }
@@ -1734,6 +1743,7 @@ function buyShop() {
   renderCash(true);
   renderBuy(true);
   renderGoal();
+  pulseGoal();
   save();
 }
 
