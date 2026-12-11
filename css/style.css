@@ -369,6 +369,52 @@ body.painted .hint { opacity: 0; }
   100% { transform: scale(1); }
 }
 
+.buy {
+  position: fixed;
+  z-index: 5;
+  inset-inline: 0;
+  top: calc(126px + env(safe-area-inset-top));
+  margin: 0 auto;
+  width: max-content;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 14px 7px 10px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #fdf6e6, #f0dfbc);
+  border: 1px solid rgba(122, 88, 48, .34);
+  box-shadow: 0 3px 9px rgba(74, 51, 32, .2), inset 0 1px 0 #fffdf7;
+  color: #6b4a2a;
+  font-family: inherit;
+  font-size: .8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform .18s ease, opacity .25s ease;
+}
+
+.buy[hidden] { display: none; }
+.buy:active { transform: scale(.95); }
+.buy.off { opacity: .45; }
+.buy.yes { animation: buyYes .5s ease; }
+
+@keyframes buyYes {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+
+.buy-plus {
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 32%, #f7dfa0, #d9a441 62%, #b9832c);
+  color: #6b4a2a;
+  font-size: .72rem;
+  line-height: 17px;
+  text-align: center;
+  display: block;
+}
+
 .cash-coin {
   width: 11px;
   height: 11px;

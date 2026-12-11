@@ -35,6 +35,9 @@ const state = {
   market: null,
   well: null,
   shops: null,
+  street: null,
+  streetDir: null,
+  buyCount: 0,
   coinCount: 0,
   coinAt: 0,
   birds: [],
@@ -1440,6 +1443,7 @@ function countTiles(kind) {
 
 const VILLAGE_GOAL = 10;
 const TOWN_GOAL = 20;
+const BUY_BASE = 10;
 
 function arabicNum(n) {
   return String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
@@ -1547,6 +1551,8 @@ function checkTown() {
     }
   }
   state.shops = shops;
+  state.street = street;
+  state.streetDir = { x: street[1].x - street[0].x, y: street[1].y - street[0].y };
   rebuild();
   // نفس لحظة التحوّل، بس أوضح: غبار على الشارع ونغمة والتاج بيدخل
   for (let i = 0; i < 9; i += 1) {
@@ -1564,6 +1570,90 @@ function checkTown() {
   }
 }
 
+function buyCost() {
+  return BUY_BASE + state.buyCount * 5;
+}
+
+// زرار الشراء: بيبان بعد ما الشارع يفتح، وسعره بيغلى مع كل دكان
+function renderBuy(flash) {
+  const btn = document.getElementById('buyBtn');
+  const txt = document.getElementById('buyText');
+  if (!btn || !txt) return;
+  if (!state.shops || !state.shops.length) { btn.hidden = true; return; }
+  btn.hidden = false;
+  const cost = buyCost();
+  txt.textContent = `دكان جديد · ${arabicNum(cost)} فلوس`;
+  btn.classList.toggle('off', state.coinCount < cost);
+  if (flash) {
+    btn.classList.remove('yes');
+    void btn.offsetWidth;
+    btn.classList.add('yes');
+  }
+}
+
+// شراء دكان: الفلوس بتنقص والشارع بيطول ودكان جديد بيفتح
+function buyShop() {
+  if (!state.shops || !state.shops.length) return;
+  const cost = buyCost();
+  if (state.coinCount < cost) {
+    buzz(9);
+    const btn = document.getElementById('buyBtn');
+    if (btn) { btn.classList.remove('yes'); void btn.offsetWidth; btn.classList.add('yes'); }
+    return;
+  }
+  const okLand = (x, y) => {
+    const row = state.grid[y];
+    if (!row) return false;
+    const k = row[x];
+    return k === '.' || k === 't';
+  };
+  state.coinCount -= cost;
+  state.buyCount += 1;
+  const dir = state.streetDir || { x: 1, y: 0 };
+  const last = state.street ? state.street[state.street.length - 1] : null;
+  const grown = [];
+  if (last) {
+    let cx = last.x;
+    let cy = last.y;
+    for (let i = 0; i < 3; i += 1) {
+      const nx = cx + dir.x;
+      const ny = cy + dir.y;
+      if (!okLand(nx, ny)) break;
+      state.grid[ny][nx] = 'r';
+      grown.push({ x: nx, y: ny });
+      cx = nx;
+      cy = ny;
+    }
+  }
+  if (state.street && grown.length) state.street = state.street.concat(grown);
+  // دكان جديد على جنب آخر الشارع
+  const base = grown.length ? grown[grown.length - 1] : (last || { x: 9, y: 7 });
+  const around = [[0, 1], [0, -1], [1, 0], [-1, 0]];
+  let spot = null;
+  for (const [ax, ay] of around) {
+    if (okLand(base.x + ax, base.y + ay)) { spot = { x: base.x + ax, y: base.y + ay }; break; }
+  }
+  if (!spot) {
+    state.grid.forEach((row, y) => row.forEach((kind, x) => {
+      if (spot) return;
+      if (kind === '.' || kind === 't') spot = { x, y };
+    }));
+  }
+  if (spot) {
+    state.shops.push({ x: spot.x, y: spot.y, kind: state.shops.length % 3 });
+    const c = art.tileCenter(spot.x, spot.y);
+    for (let i = 0; i < 6; i += 1) {
+      const a = (i / 6) * Math.PI * 2;
+      state.dust.push({ x: c.cx + Math.cos(a) * 16, y: c.cy + Math.sin(a) * 8 + 2, t0: null, seed: i * 1.9 });
+    }
+  }
+  rebuild();
+  sound.villageChime();
+  renderCash(true);
+  renderBuy(true);
+  renderGoal();
+}
+
 // شارة الدخل: الفلوس ما تتجمعش في مكان اللاعب مايشوفهاش
 function renderCash(bump) {
   const box = document.getElementById('cash');
@@ -1572,6 +1662,7 @@ function renderCash(bump) {
   if (!state.market) { box.hidden = true; return; }
   box.hidden = false;
   num.textContent = arabicNum(state.coinCount);
+  renderBuy(false);
   if (bump) {
     box.classList.remove('bump');
     void box.offsetWidth;
@@ -1581,6 +1672,7 @@ function renderCash(bump) {
 
 function renderGoal(justDone) {
   renderCash(false);
+  renderBuy(false);
   const box = document.getElementById('goal');
   const dots = document.getElementById('goalDots');
   const text = document.getElementById('goalText');
@@ -1895,6 +1987,8 @@ function wire() {
   });
 
   document.getElementById('helpBtn').addEventListener('click', () => openSheet('rulesSheet'));
+  const buyBtn = document.getElementById('buyBtn');
+  if (buyBtn) buyBtn.addEventListener('click', buyShop);
 
   const soundBtn = document.getElementById('soundBtn');
   const paintSound = () => {

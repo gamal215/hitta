@@ -2913,7 +2913,7 @@ export function drawDonkeyCart(ctx, x, y, phase, dir = 1, coat = '#8b7a63', gait
   ctx.stroke();
 
   // صندوق الكارو
-  ctx.fillStyle = '#c08b52';
+  ctx.fillStyle = '#a06b38';
   ctx.beginPath();
   ctx.moveTo(-12, -7);
   ctx.lineTo(-3, -7);
@@ -2921,7 +2921,7 @@ export function drawDonkeyCart(ctx, x, y, phase, dir = 1, coat = '#8b7a63', gait
   ctx.lineTo(-12, -2.6);
   ctx.closePath();
   ctx.fill();
-  ctx.strokeStyle = '#8a5c30';
+  ctx.strokeStyle = '#6b4523';
   ctx.lineWidth = 0.9;
   ctx.stroke();
 
@@ -3463,9 +3463,13 @@ export function drawShop(ctx, x, y, kind = 0, t = 0) {
   }
   ctx.restore();
 
+  // صاحب الدكان واقف على الباب
+  const bob = Math.sin(t * 1.2 + kind) * 0.5;
+  drawWalker(ctx, x + (kind === 0 ? 8 : -8), y + 4 + bob, Math.PI / 2, kind === 2 ? '#b6563f' : '#cfb691', kind === 2 ? -1 : 1, 0.05);
+
   if (kind === 1) {
-    // عربية وحمار واقفين جنب الدكان
-    drawDonkeyCart(ctx, x - 27, y + 7, 0, 1, '#8b7a63', 0.03);
+    // عربية وحمار واقفين جنب الدكان — غامقين عشان ما يختلطوش بالرمل
+    drawDonkeyCart(ctx, x - 27, y + 7, 0, 1, '#5f4c3a', 0.03);
   }
 }
 
