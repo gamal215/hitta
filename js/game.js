@@ -827,6 +827,7 @@ function update(dt) {
     if (state.coins.length > 6) state.coins.shift();
     renderGoal();
     renderCash(true);
+    if (state.coinCount % 3 === 0) save();
   }
   updateFog(dt);
   updateLife(dt);
@@ -1543,7 +1544,8 @@ function checkTown() {
     for (let start = 2; start <= 5 && !street; start += 1) {
       const line = [];
       let good = true;
-      for (let i = 0; i < 7; i += 1) {
+      const want = 7;
+      for (let i = 0; i < want; i += 1) {
         const x = mid.x + ux * (start + i);
         const y = mid.y + uy * (start + i);
         if (!okLand(x, y)) { good = false; break; }
@@ -1552,6 +1554,32 @@ function checkTown() {
       if (good) street = line;
     }
     if (street) break;
+  }
+  // مفيش خط طويل؟ نجرب أقصر، وأخيرًا نستخدم طريق موجود جنب البيوت
+  if (!street) {
+    for (const len of [6, 5, 4]) {
+      for (const [ux, uy] of dirs) {
+        for (let start = 1; start <= 5 && !street; start += 1) {
+          const line = [];
+          let good = true;
+          for (let i = 0; i < len; i += 1) {
+            const x = mid.x + ux * (start + i);
+            const y = mid.y + uy * (start + i);
+            if (!okLand(x, y)) { good = false; break; }
+            line.push({ x, y });
+          }
+          if (good) street = line;
+        }
+        if (street) break;
+      }
+      if (street) break;
+    }
+  }
+  if (!street) {
+    // آخر حل: أي طريق موجود، ندور حواليه مكان للدكاكين
+    const roads = [];
+    state.grid.forEach((row, y) => row.forEach((kind, x) => { if (kind === 'r') roads.push({ x, y }); }));
+    if (roads.length) street = roads.slice(0, 4);
   }
   if (!street) return;
   for (const tile of street) state.grid[tile.y][tile.x] = 'r';
@@ -1648,6 +1676,7 @@ function buyShop() {
     renderCash(true);
     renderBuy(true);
     renderGoal();
+    save();
     return;
   }
   const dir = state.streetDir || { x: 1, y: 0 };
@@ -1693,6 +1722,7 @@ function buyShop() {
   renderCash(true);
   renderBuy(true);
   renderGoal();
+  save();
 }
 
 // شارة الدخل: الفلوس ما تتجمعش في مكان اللاعب مايشوفهاش
@@ -2030,6 +2060,8 @@ function wire() {
   document.getElementById('helpBtn').addEventListener('click', () => openSheet('rulesSheet'));
   const buyBtn = document.getElementById('buyBtn');
   if (buyBtn) buyBtn.addEventListener('click', buyShop);
+  window.addEventListener('pagehide', save);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 
   const soundBtn = document.getElementById('soundBtn');
   const paintSound = () => {
