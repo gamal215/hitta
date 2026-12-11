@@ -2,7 +2,7 @@
 
 import { parse, resolve, encode, decode, clone, EMPTY } from './jiwar.js';
 import { BRUSHES, RULES, RULE_NOTES, DEFAULT_MAP, FIRST_MAP } from './rules.js';
-import * as art from './art.js?v=7';
+import * as art from './art.js?v=8';
 import * as sound from './sound.js';
 
 const STORE_KEY = 'hitta.v1';
@@ -916,22 +916,6 @@ function render() {
   // الخريطة والطبقة المتحركة في نفس المساحة
   const dx = -b.minX;
   const dy = -b.minY;
-
-  // ظلّ الجزيرة على المية: الجزيرة طالعة عن سطح المية فبترمي ضلّ
-  {
-    const hw = b.w / 2, hh = b.h / 2;
-    for (let i = 3; i >= 1; i--) {
-      const ox = dx + hw + i * 5, oy = dy + hh + i * 8;
-      ctx.fillStyle = `rgba(24, 62, 82, ${0.1 + i * 0.045})`;
-      ctx.beginPath();
-      ctx.moveTo(ox, oy - hh);
-      ctx.lineTo(ox + hw, oy);
-      ctx.lineTo(ox, oy + hh);
-      ctx.lineTo(ox - hw, oy);
-      ctx.closePath();
-      ctx.fill();
-    }
-  }
 
   ctx.drawImage(statics.canvas, 0, 0, b.w, b.h);
 
