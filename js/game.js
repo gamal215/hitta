@@ -2,7 +2,7 @@
 
 import { parse, resolve, encode, decode, clone, EMPTY } from './jiwar.js';
 import { BRUSHES, RULES, RULE_NOTES, DEFAULT_MAP, FIRST_MAP } from './rules.js';
-import * as art from './art.js?v=5';
+import * as art from './art.js?v=6';
 import * as sound from './sound.js';
 
 const STORE_KEY = 'hitta.v1';
@@ -917,16 +917,20 @@ function render() {
   const dx = -b.minX;
   const dy = -b.minY;
 
-  // ظلّ الجزيرة على المية: المية حوالين الشطّ بتبقى أغمق شوية
+  // ظلّ الجزيرة على المية: الجزيرة طالعة عن سطح المية فبترمي ضلّ
   {
-    const sx2 = dx + b.w * 0.56, sy2 = dy + b.h * 0.6;
-    const sr = Math.max(b.w, b.h) * 0.66;
-    const sg = ctx.createRadialGradient(sx2, sy2, sr * 0.4, sx2, sy2, sr);
-    sg.addColorStop(0, 'rgba(28, 66, 84, .34)');
-    sg.addColorStop(0.6, 'rgba(28, 66, 84, .16)');
-    sg.addColorStop(1, 'rgba(28, 66, 84, 0)');
-    ctx.fillStyle = sg;
-    ctx.fillRect(dx - b.w * 0.3, dy - b.h * 0.3, b.w * 1.6, b.h * 1.6);
+    const hw = b.w / 2, hh = b.h / 2;
+    for (let i = 3; i >= 1; i--) {
+      const ox = dx + hw + i * 5, oy = dy + hh + i * 8;
+      ctx.fillStyle = `rgba(24, 62, 82, ${0.1 + i * 0.045})`;
+      ctx.beginPath();
+      ctx.moveTo(ox, oy - hh);
+      ctx.lineTo(ox + hw, oy);
+      ctx.lineTo(ox, oy + hh);
+      ctx.lineTo(ox - hw, oy);
+      ctx.closePath();
+      ctx.fill();
+    }
   }
 
   ctx.drawImage(statics.canvas, 0, 0, b.w, b.h);
