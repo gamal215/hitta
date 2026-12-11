@@ -431,6 +431,22 @@ body[data-preset="night"] .brush .label { opacity: .85; }
   .hint { bottom: calc(74px + env(safe-area-inset-bottom)); font-size: .7rem; padding: 0 18px; line-height: 1.55; }
 }
 
+/* شاشات ضيقة (٣٢٠ بكسل وما حولها): الشريط والفرشاة بيدخلوا كلهم من غير قصّ */
+@media (max-width: 380px) {
+  .top { padding: max(7px, env(safe-area-inset-top)) 6px 0; gap: 4px; }
+  .brand { gap: 5px; }
+  .logo { width: 22px; height: 22px; border-radius: 7px; }
+  .titles h1 { font-size: .8rem; letter-spacing: 0; }
+  .actions { gap: 3px; }
+  .actions button { min-width: 28px; height: 28px; padding: 0 4px; font-size: .64rem; border-radius: 9px; }
+  .bottom { padding: 0 6px max(8px, env(safe-area-inset-bottom)); }
+  .palette { gap: 2px; padding: 5px; border-radius: 16px; }
+  .brush { padding: 3px 3px 1px; border-radius: 11px; gap: 2px; }
+  .brush .dot { width: 20px; height: 20px; border-radius: 7px; }
+  .brush .label { font-size: .48rem; }
+  .hint { bottom: calc(64px + env(safe-area-inset-bottom)); font-size: .64rem; padding: 0 10px; }
+}
+
 @media (min-width: 900px) {
   .titles h1 { font-size: 1.3rem; }
   .hint { bottom: 100px; font-size: .8rem; }

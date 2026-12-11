@@ -957,9 +957,10 @@ function render() {
   if (state.dust.length) {
     // الساعة بتبدأ من أول فريم بعد ما الخريطة تتبني، مش من لحظة اللمس
     state.dust = state.dust.filter((d) => d.t0 === null || state.t - d.t0 < 0.9);
+    const dk = 1 / (s || 1);
     for (const d of state.dust) {
       if (d.t0 === null) d.t0 = state.t;
-      art.drawDustPuff(ctx, d.x + dx, d.y + dy, (state.t - d.t0) / 0.9, d.seed);
+      art.drawDustPuff(ctx, d.x + dx, d.y + dy, (state.t - d.t0) / 0.9, d.seed, dk);
     }
   }
 

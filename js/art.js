@@ -3007,22 +3007,32 @@ export function drawDragonfly(ctx, x, y, t, seed) {
 }
 
 /** غبار خفيف بيطلع من الأرض أول ما تحط حاجة: حلقة بتتوسّع وحبيبات بتطير. */
-export function drawDustPuff(ctx, x, y, p, seed) {
+export function drawDustPuff(ctx, x, y, p, seed, k = 1) {
   const a = 1 - p;
   if (a <= 0) return;
-  ctx.strokeStyle = `rgba(118, 90, 54, ${0.42 * a})`;
-  ctx.lineWidth = 0.6 + 1.3 * a;
+  // نافورة تراب: مقاسها ثابت على الشاشة مهما كان الزوم، عشان تبان على الموبايل
+  const rx = (13 + p * 21) * k;
+  // سحابة فاتحة فوق الرملة
+  ctx.fillStyle = `rgba(252, 246, 230, ${0.62 * a})`;
   ctx.beginPath();
-  ctx.ellipse(x, y, 5 + p * 16, (5 + p * 16) * 0.46, 0, 0, Math.PI * 2);
+  ctx.ellipse(x, y - p * 7 * k, rx * 0.82, rx * 0.38, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // حد رفيع بيختفي بسرعة، عشان يبان كتراب مش كحفرة
+  ctx.strokeStyle = `rgba(104, 72, 38, ${0.5 * a * a})`;
+  ctx.lineWidth = (1 + 0.8 * a) * k;
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx, rx * 0.46, 0, 0, Math.PI * 2);
   ctx.stroke();
-  ctx.fillStyle = `rgba(134, 104, 66, ${0.62 * a})`;
-  for (let i = 0; i < 5; i++) {
-    const ang = seed + i * 1.9;
-    const r = 2.5 + p * 11;
+  // حبيبات طايرة لفوق
+  for (let i = 0; i < 9; i++) {
+    const ang = seed + i * 1.12;
+    const r = (5 + p * 17) * k;
     const gx = x + Math.cos(ang) * r;
-    const gy = y + Math.sin(ang) * r * 0.46 - p * 8;
+    const gy = y + Math.sin(ang) * r * 0.42 - p * 15 * k;
+    const light = i % 3 === 0;
+    ctx.fillStyle = light ? `rgba(255, 250, 236, ${0.8 * a})` : `rgba(96, 66, 34, ${0.6 * a})`;
     ctx.beginPath();
-    ctx.arc(gx, gy, 0.8 + 0.5 * a, 0, Math.PI * 2);
+    ctx.arc(gx, gy, (1.2 + 0.7 * a) * k, 0, Math.PI * 2);
     ctx.fill();
   }
 }
