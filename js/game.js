@@ -914,7 +914,7 @@ function render() {
   // البير والسوق: بيظهروا لما القرية توصل عشرة بيوت
   if (state.well) {
     const w = art.tileCenter(state.well.x, state.well.y);
-    art.drawWell(ctx, w.cx + dx, w.cy + dy);
+    art.drawWell(ctx, w.cx + dx, w.cy + dy, state.t);
   }
   if (state.market) {
     const m = art.tileCenter(state.market.x, state.market.y);
@@ -1465,8 +1465,29 @@ function checkMilestone() {
   const ctr = market ? art.tileCenter(market.x, market.y) : art.tileCenter(mid.x, mid.y);
   state.harvest.push({ x: ctr.cx, y: ctr.cy, t0: null, seed: 1.1 });
   state.coinAt = state.t + 4;
-  sound.arriveChime();
+  // لحظة التحوّل: غبار حوالين البير والسوق ونغمة، والتاج بيدخل بحركة
+  const wc = well ? art.tileCenter(well.x, well.y) : null;
+  const mc = market ? art.tileCenter(market.x, market.y) : null;
+  if (wc) {
+    for (let i = 0; i < 7; i += 1) {
+      const a = (i / 7) * Math.PI * 2;
+      state.dust.push({ x: wc.cx + Math.cos(a) * 17, y: wc.cy + Math.sin(a) * 8 + 2, t0: null, seed: i * 1.3 });
+    }
+  }
+  if (mc) {
+    for (let i = 0; i < 5; i += 1) {
+      const a = (i / 5) * Math.PI * 2 + 0.6;
+      state.dust.push({ x: mc.cx + Math.cos(a) * 21, y: mc.cy + Math.sin(a) * 10 + 2, t0: null, seed: i * 2.1 });
+    }
+  }
+  sound.villageChime();
   renderGoal(true);
+  const gbox = document.getElementById('goal');
+  if (gbox) {
+    gbox.classList.remove('arrive');
+    void gbox.offsetWidth;
+    gbox.classList.add('arrive');
+  }
 }
 
 function renderGoal(justDone) {
@@ -1480,7 +1501,7 @@ function renderGoal(justDone) {
     const n = houseCount();
     box.classList.remove('done');
     if (state.market) {
-      text.textContent = `السوق شغال · ${arabicNum(state.coinCount)} دخل`;
+      text.textContent = state.coinCount > 0 ? `السوق شغال · ${arabicNum(state.coinCount)} دخل` : 'السوق شغال';
       dots.classList.add('many');
       dots.innerHTML = '';
     } else {

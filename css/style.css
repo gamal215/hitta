@@ -323,6 +323,14 @@ body.painted .hint { opacity: 0; }
 
 .goal.done { opacity: 0; transform: translateY(-8px); }
 .goal.pop { animation: goalPop .5s ease; }
+.goal.arrive { animation: goalArrive .9s cubic-bezier(.22, 1.3, .36, 1); }
+
+@keyframes goalArrive {
+  0% { opacity: 0; transform: translateY(-16px) scale(.84); }
+  40% { opacity: 1; transform: translateY(2px) scale(1.09); }
+  70% { transform: translateY(0) scale(.98); }
+  100% { opacity: 1; transform: scale(1); }
+}
 
 @keyframes goalPop {
   0% { transform: scale(1); }

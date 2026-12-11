@@ -3035,81 +3035,245 @@ export function drawHarvestMotes(ctx, x, y, p, seed, k = 1) {
 }
 
 // بير القرية: دايرة حجر وحبل ودلو، بسيطة وواضحة على زوم الموبايل
-export function drawWell(ctx, x, y) {
+export function drawWell(ctx, x, y, t = 0) {
+  const k = 1.5;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(k, k);
+  // ظل
   ctx.fillStyle = 'rgba(58, 42, 24, .18)';
   ctx.beginPath();
-  ctx.ellipse(x, y + 2, 15, 7, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 3, 17, 8, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = '#cfc3ab';
+  // حجر جوانب البير — بلوكات مش دايرة ناعمة
+  ctx.fillStyle = '#b8ab92';
   ctx.beginPath();
-  ctx.ellipse(x, y, 14, 7, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 1.5, 14, 7.4, 0, 0, Math.PI * 2);
   ctx.fill();
+  ctx.fillStyle = '#d3c7ae';
+  for (let i = 0; i < 8; i += 1) {
+    const a = (i / 8) * Math.PI * 2;
+    const bx = Math.cos(a) * 11.4;
+    const by = Math.sin(a) * 5.6 + 1.5;
+    ctx.beginPath();
+    ctx.ellipse(bx, by, 3.4, 2.4, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.fillStyle = '#9c8f78';
   ctx.beginPath();
-  ctx.ellipse(x, y, 9, 4.2, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 0.6, 9.2, 4.4, 0, 0, Math.PI * 2);
   ctx.fill();
+  // الميّة
   ctx.fillStyle = '#2f3d4a';
   ctx.beginPath();
-  ctx.ellipse(x, y + 0.6, 6.6, 2.9, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 1.1, 7.2, 3.2, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.strokeStyle = '#8a6a44';
-  ctx.lineWidth = 2;
+  ctx.fillStyle = 'rgba(150, 205, 220, .55)';
   ctx.beginPath();
-  ctx.moveTo(x - 10, y - 3);
-  ctx.lineTo(x - 10, y - 17);
-  ctx.moveTo(x + 10, y - 3);
-  ctx.lineTo(x + 10, y - 17);
+  ctx.ellipse(-2.2, 0.4, 2.6, 0.9, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // عواميد وسقف
+  ctx.strokeStyle = '#8a6a44';
+  ctx.lineWidth = 2.2;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-10, 0);
+  ctx.lineTo(-10, -19);
+  ctx.moveTo(10, 0);
+  ctx.lineTo(10, -19);
+  ctx.stroke();
+  // عارضة وحبل ودلو
+  ctx.strokeStyle = '#6f5230';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(-11, -19);
+  ctx.lineTo(11, -19);
+  ctx.stroke();
+  ctx.strokeStyle = '#d8c79f';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(0, -18.5);
+  ctx.lineTo(0, -9.5);
   ctx.stroke();
   ctx.fillStyle = '#b98b52';
   ctx.beginPath();
-  ctx.moveTo(x - 14, y - 16);
-  ctx.lineTo(x, y - 24);
-  ctx.lineTo(x + 14, y - 16);
+  ctx.moveTo(-2.8, -9.5);
+  ctx.lineTo(2.8, -9.5);
+  ctx.lineTo(2.1, -5.4);
+  ctx.lineTo(-2.1, -5.4);
   ctx.closePath();
   ctx.fill();
-  ctx.fillStyle = '#7a5632';
+  ctx.fillStyle = '#8d6536';
+  ctx.fillRect(-2.8, -9.8, 5.6, 1.1);
+  // سقف قشايب
+  ctx.fillStyle = '#c08a4f';
   ctx.beginPath();
-  ctx.ellipse(x, y - 12, 3, 2.2, 0, 0, Math.PI * 2);
+  ctx.moveTo(-16, -18);
+  ctx.lineTo(0, -27.5);
+  ctx.lineTo(16, -18);
+  ctx.closePath();
   ctx.fill();
+  ctx.strokeStyle = 'rgba(120, 78, 36, .55)';
+  ctx.lineWidth = 0.9;
+  for (let i = -2; i <= 2; i += 1) {
+    ctx.beginPath();
+    ctx.moveTo(i * 5.4, -18.6 - Math.abs(i) * 0.6);
+    ctx.lineTo(i * 3.2, -26 + Math.abs(i) * 1.1);
+    ctx.stroke();
+  }
+  ctx.fillStyle = 'rgba(58, 42, 24, .22)';
+  ctx.beginPath();
+  ctx.ellipse(0, -17.6, 16, 2.1, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // جرار جنب البير
+  const jar = (jx, jy, sc) => {
+    ctx.fillStyle = 'rgba(58, 42, 24, .16)';
+    ctx.beginPath();
+    ctx.ellipse(jx, jy + 0.6, 3.2 * sc, 1.5 * sc, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#c4713f';
+    ctx.beginPath();
+    ctx.ellipse(jx, jy - 1.6 * sc, 2.6 * sc, 3 * sc, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#a75a30';
+    ctx.fillRect(jx - 1.2 * sc, jy - 4.8 * sc, 2.4 * sc, 1.5 * sc);
+  };
+  jar(-17, 3, 1);
+  jar(-21, 4, 0.8);
+  jar(18, 3.4, 0.9);
+  // عشب
+  ctx.strokeStyle = 'rgba(126, 158, 84, .8)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(13, 4);
+  ctx.lineTo(13.6, 1.2);
+  ctx.moveTo(15, 4.4);
+  ctx.lineTo(15.6, 2);
+  ctx.stroke();
+  ctx.restore();
+
+  // ستات واقفين على البير وجرار على روسهم
+  const women = [
+    { ox: -23, oy: 5, coat: '#c96f52', dir: 1 },
+    { ox: 22, oy: 6.5, coat: '#d8c39c', dir: -1 },
+  ];
+  for (const wm of women) {
+    const bob = Math.sin(t * 1.05 + wm.ox) * 0.55;
+    drawWalker(ctx, x + wm.ox, y + wm.oy + bob, Math.PI / 2, wm.coat, wm.dir, 0.04);
+    ctx.fillStyle = '#c4713f';
+    ctx.beginPath();
+    ctx.ellipse(x + wm.ox - wm.dir * 0.4, y + wm.oy - 12.8 + bob, 2.7, 2.3, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#a75a30';
+    ctx.fillRect(x + wm.ox - 1.3 - wm.dir * 0.4, y + wm.oy - 15.7 + bob, 2.6, 1.4);
+  }
 }
 
 // سوق القرية: مظلة مخططة على عواميد وصناديق تحتها
 export function drawMarket(ctx, x, y, t = 0) {
-  const sway = Math.sin(t * 1.4) * 1.2;
-  ctx.fillStyle = 'rgba(58, 42, 24, .16)';
+  const k = 1.65;
+  const sway = Math.sin(t * 1.4) * 1.3;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(k, k);
+  ctx.fillStyle = 'rgba(58, 42, 24, .17)';
   ctx.beginPath();
-  ctx.ellipse(x, y + 3, 22, 8, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 4, 26, 9.5, 0, 0, Math.PI * 2);
   ctx.fill();
+  // منضدة خشب
+  ctx.fillStyle = '#b98b52';
+  ctx.fillRect(-19, -8, 38, 7);
+  ctx.fillStyle = '#9a6f3c';
+  ctx.fillRect(-19, -2.6, 38, 2.4);
+  ctx.fillStyle = '#8a6132';
+  ctx.fillRect(-16, -1, 2.6, 5);
+  ctx.fillRect(13.4, -1, 2.6, 5);
+  // عواميد
   ctx.strokeStyle = '#8a6a44';
-  ctx.lineWidth = 1.6;
+  ctx.lineWidth = 1.8;
   ctx.beginPath();
-  ctx.moveTo(x - 16, y);
-  ctx.lineTo(x - 16, y - 20);
-  ctx.moveTo(x + 16, y);
-  ctx.lineTo(x + 16, y - 20);
+  ctx.moveTo(-20, 2);
+  ctx.lineTo(-20, -22);
+  ctx.moveTo(20, 2);
+  ctx.lineTo(20, -22);
   ctx.stroke();
-  // المظلة
-  for (let i = 0; i < 5; i += 1) {
+  // بضاعة على المنضدة
+  ctx.fillStyle = '#c8674a';
+  ctx.beginPath();
+  ctx.arc(-13, -9.6, 2.6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(-8.4, -9.2, 2.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#7ea254';
+  ctx.beginPath();
+  ctx.arc(6, -9.4, 2.4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#d8b071';
+  ctx.fillRect(-1.6, -12.4, 5.4, 4);
+  ctx.fillStyle = '#a87b47';
+  ctx.fillRect(-1.6, -12.4, 5.4, 1.2);
+  // المظلة المخططة
+  const stripes = 7;
+  const span = 54;
+  const w = span / stripes;
+  for (let i = 0; i < stripes; i += 1) {
     ctx.fillStyle = i % 2 ? '#f3e3c6' : '#c8674a';
+    const x0 = -span / 2 + i * w;
+    const s0 = sway * (i / (stripes - 1));
+    const s1 = sway * ((i + 1) / (stripes - 1));
     ctx.beginPath();
-    const w = 9;
-    const x0 = x - 22 + i * w;
-    ctx.moveTo(x0, y - 19 + sway * (i / 4));
-    ctx.lineTo(x0 + w, y - 19 + sway * ((i + 1) / 4));
-    ctx.lineTo(x0 + w, y - 25 + sway * ((i + 1) / 4));
-    ctx.lineTo(x0, y - 25 + sway * (i / 4));
+    ctx.moveTo(x0, -20 + s0);
+    ctx.lineTo(x0 + w, -20 + s1);
+    ctx.lineTo(x0 + w, -28 + s1);
+    ctx.lineTo(x0, -28 + s0);
     ctx.closePath();
     ctx.fill();
   }
-  // صناديق
+  // هدب المظلة
+  ctx.fillStyle = 'rgba(58, 42, 24, .16)';
+  ctx.beginPath();
+  ctx.ellipse(0, -19.6 + sway * 0.5, 27, 2.2, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // عمود العلم
+  ctx.strokeStyle = '#7a5632';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(0, -28);
+  ctx.lineTo(0, -36);
+  ctx.stroke();
+  const flap = Math.sin(t * 2.6) * 1.6;
+  ctx.fillStyle = '#3f8f8a';
+  ctx.beginPath();
+  ctx.moveTo(0, -36);
+  ctx.lineTo(8, -34.4 + flap * 0.4);
+  ctx.lineTo(0, -31.6);
+  ctx.closePath();
+  ctx.fill();
+  // زينات: مثلثات معلّقة
+  ctx.fillStyle = '#e8c368';
+  for (let i = -3; i <= 3; i += 1) {
+    const px2 = i * 6.4;
+    const sag = Math.abs(i) * 0.5;
+    ctx.beginPath();
+    ctx.moveTo(px2 - 1.6, -20.6 + sag);
+    ctx.lineTo(px2 + 1.6, -20.6 + sag);
+    ctx.lineTo(px2, -17.4 + sag);
+    ctx.closePath();
+    ctx.fill();
+  }
+  // صناديق وأكياس
   ctx.fillStyle = '#c79a63';
-  ctx.fillRect(x - 13, y - 9, 11, 8);
+  ctx.fillRect(13, -8, 11, 8);
   ctx.fillStyle = '#a87b47';
-  ctx.fillRect(x - 13, y - 9, 11, 2.4);
+  ctx.fillRect(13, -8, 11, 2.4);
   ctx.fillStyle = '#d8b071';
-  ctx.fillRect(x + 2, y - 6, 9, 6);
-  ctx.fillStyle = '#9c7040';
-  ctx.fillRect(x + 2, y - 6, 9, 2);
+  ctx.beginPath();
+  ctx.ellipse(-24, -2, 4.6, 5.2, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#b9905a';
+  ctx.fillRect(-26.4, -6.4, 4.8, 1.6);
+  ctx.restore();
 }
 
 // لمعة عملة فوق السوق

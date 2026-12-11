@@ -130,6 +130,26 @@ export function arriveChime() {
   });
 }
 
+/** نغمة تحوّل القرية: أربع نغمات دافية أول ما البير والسوق يبانوا. */
+export function villageChime() {
+  if (!ac || muted) return;
+  const now = ac.currentTime;
+  [392, 523.25, 659.25, 783.99].forEach((freq, i) => {
+    const at = now + i * 0.13;
+    const osc = ac.createOscillator();
+    const gain = ac.createGain();
+    osc.type = i === 3 ? 'triangle' : 'sine';
+    osc.frequency.setValueAtTime(freq, at);
+    gain.gain.setValueAtTime(0.0001, at);
+    gain.gain.exponentialRampToValueAtTime(0.07, at + 0.025);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.62);
+    osc.connect(gain);
+    gain.connect(master);
+    osc.start(at);
+    osc.stop(at + 0.66);
+  });
+}
+
 function chirp() {
   const now = ac.currentTime;
   const base = 2100 + Math.random() * 1400;
