@@ -821,7 +821,7 @@ function update(dt) {
   if (state.market && state.t > state.coinAt) {
     state.coinAt = state.t + 4 + Math.random() * 3;
     // كل دكان بيزوّد الدخل، وإلا السعر بيغلى والدخل ثابت فاللوب بتقف
-    state.coinCount += 1 + (state.shops ? state.shops.length : 0);
+    state.coinCount += 1 + Math.floor((state.shops ? state.shops.length : 0) / 2);
     const ctr = art.tileCenter(state.market.x, state.market.y);
     state.coins.push({ x: ctr.cx + (Math.random() - 0.5) * 12, y: ctr.cy - 12, t0: null });
     if (state.coins.length > 6) state.coins.shift();
@@ -1641,9 +1641,15 @@ function renderBuy(flash) {
 }
 
 // شراء دكان: الفلوس بتنقص والشارع بيطول ودكان جديد بيفتح
+let lastBuyAt = -1e9;
+
 function buyShop() {
   if (!state.market) return;
   if (!state.shops) state.shops = [];
+  // نقرة واحدة = شراء واحد، حتى لو الحدث اتنادى مرتين
+  const now = performance.now();
+  if (now - lastBuyAt < 400) return;
+  lastBuyAt = now;
   const cost = buyCost();
   if (state.coinCount < cost) {
     buzz(9);
@@ -1657,13 +1663,27 @@ function buyShop() {
     const k = row[x];
     return k === '.' || k === 't';
   };
-  state.coinCount -= cost;
+  state.coinCount = Math.max(0, state.coinCount - cost);
   state.buyCount += 1;
   if (!state.street) {
-    // قبل الشارع: الدكان بيقف جنب السوق على أرض فاضية
-    const spot = freeSpot(state.market.x, state.market.y, 1.4);
-    state.coinCount -= cost;
-    state.buyCount += 1;
+    // قبل الشارع: الدكان لازم يقف على طريق — ندور أرض فاضية جنب أي طريق
+    const roads = [];
+    state.grid.forEach((row, y) => row.forEach((kind, x) => { if (kind === 'r') roads.push({ x, y }); }));
+    let spot = null;
+    let bestD = 1e9;
+    for (const r of roads) {
+      for (const [ax, ay] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+        const x = r.x + ax;
+        const y = r.y + ay;
+        const row = state.grid[y];
+        if (!row) continue;
+        if (row[x] !== '.' && row[x] !== 't') continue;
+        if (state.shops.some((sh) => sh.x === x && sh.y === y)) continue;
+        const d = Math.hypot(x - state.market.x, y - state.market.y);
+        if (d < bestD) { bestD = d; spot = { x, y }; }
+      }
+    }
+    if (!spot) spot = freeSpot(state.market.x, state.market.y, 1.4);
     if (spot) {
       state.shops.push({ x: spot.x, y: spot.y, kind: state.shops.length % 3 });
       const c0 = art.tileCenter(spot.x, spot.y);
