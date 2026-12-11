@@ -435,6 +435,48 @@ function drawWater(ctx, cx, cy, pal, landNext, edge, fluid) {
     ctx.stroke();
   }
 
+  // مية ضحلة عند الشطّ: البلاطة اللي جنب الرمل بتبقى أفتح شوية
+  const nearLand = !!(landNext.up || landNext.left || landNext.right || landNext.down);
+  if (nearLand && !(fl.glow > 0)) {
+    poly(ctx, diamond(cx, top), 'rgba(255, 252, 232, .2)');
+    // رغوة الشطّ
+    ctx.strokeStyle = 'rgba(255, 255, 250, .62)';
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = 'round';
+    const e2 = 5;
+    ctx.beginPath();
+    if (landNext.up) {
+      ctx.moveTo(cx - TW / 2 + e2, top - TH / 2 + e2 / 2);
+      ctx.lineTo(cx + TW / 2 - e2, top - TH / 2 + e2 / 2);
+    }
+    if (landNext.left) {
+      ctx.moveTo(cx - TW / 2 + e2, top - TH / 2 + e2 / 2);
+      ctx.lineTo(cx - e2, top + TH / 2 - e2 / 2);
+    }
+    if (landNext.right) {
+      ctx.moveTo(cx + TW / 2 - e2, top - TH / 2 + e2 / 2);
+      ctx.lineTo(cx + e2, top + TH / 2 - e2 / 2);
+    }
+    ctx.stroke();
+  }
+
+  // موج: كام خط فاتح على سطح المية بيعمل نسيج بدل اللون السادة
+  if (!(fl.glow > 0)) {
+    const rw = seeded((((cx * 131 + cy * 71) | 0) >>> 0) ^ 0x51af3b);
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 2; i++) {
+      const wx = cx + (rw() - 0.5) * TW * 0.46;
+      const wy = top + (rw() - 0.5) * TH * 0.44;
+      const len = TW * (0.06 + rw() * 0.08);
+      ctx.strokeStyle = `rgba(255, 255, 255, ${0.3 + rw() * 0.22})`;
+      ctx.lineWidth = 1 + rw() * 0.6;
+      ctx.beginPath();
+      ctx.moveTo(wx - len, wy);
+      ctx.quadraticCurveTo(wx, wy - 1.7, wx + len, wy);
+      ctx.stroke();
+    }
+  }
+
   if (fl.foam && (landNext.up || landNext.left || landNext.right)) {
     ctx.strokeStyle = fl.foamColor;
     ctx.lineWidth = 3;
@@ -847,61 +889,86 @@ function walls(ctx, cx, cy, hw, height, pal, colors) {
 }
 
 function roofPlate(ctx, cx, cy, hw, pal, rim = true) {
+  // سطح مايل بحرف في النص وطنف طالع عن الحيطة: البيت بيبان بيت بسقف
+  // مش صندوق بسطح مبطّط.
   const hh = hw / 2;
-  const pts = [[cx, cy - hh], [cx + hw, cy], [cx, cy + hh], [cx - hw, cy]];
-  const g = ctx.createLinearGradient(cx, cy - hh, cx, cy + hh);
-  g.addColorStop(0, shade(pal.roof, 22));
-  g.addColorStop(1, shade(pal.roof, -8));
-  poly(ctx, pts, g);
+  const ov = Math.max(1.8, hw * 0.14);
+  const ew = hw + ov;
+  const eh = hh + ov * 0.5;
+  const rise = hw * 0.5;
+  const T = [cx, cy - eh];
+  const R = [cx + ew, cy];
+  const B = [cx, cy + eh];
+  const L = [cx - ew, cy];
+  const A = [cx, cy - eh * 0.38 - rise];
+  const B2 = [cx, cy + eh * 0.38 - rise];
 
-  // قضبان السطح: خطوط موازية لحرف السطح، مقطوعة جوه البلاطة — السطح
-  // بيبان مرصوف مش بقعة سادة.
+  // الوش اللي ناحية الشمس
+  const gl = ctx.createLinearGradient(A[0], A[1], cx - ew * 0.3, cy + eh);
+  gl.addColorStop(0, shade(pal.roof, 46));
+  gl.addColorStop(0.55, shade(pal.roof, 22));
+  gl.addColorStop(1, shade(pal.roof, -4));
+  poly(ctx, [A, T, L, B, B2], gl);
+
+  // الوش التاني في الضلّ
+  const gr = ctx.createLinearGradient(B2[0], B2[1], cx + ew * 0.7, cy + eh * 0.6);
+  gr.addColorStop(0, shade(pal.roof, -14));
+  gr.addColorStop(1, shade(pal.roof, -54));
+  poly(ctx, [A, T, R, B, B2], gr);
+
+  // قرميد: خطوط موازية للطنف على كل وش
   const rr = seeded(Math.round((cx + 400) * 53 + (cy + 400) * 29));
   ctx.save();
-  poly(ctx, pts);
+  poly(ctx, [A, T, L, B, B2]);
   ctx.clip();
-  const lerpPt = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
-  if (rr() > 0.3) {
-    const alt = rr() > 0.62;
-    const bars = 2 + Math.floor(rr() * 2);
-    for (let i = 1; i <= bars; i++) {
-      const k = i / (bars + 1) + (rr() - 0.5) * 0.1;
-      const a = alt ? lerpPt(pts[3], pts[2], k) : lerpPt(pts[0], pts[3], k);
-      const b = alt ? lerpPt(pts[0], pts[1], k) : lerpPt(pts[1], pts[2], k);
-      const inset = 0.05 + rr() * 0.14;
-      const p1 = lerpPt(a, b, inset);
-      const p2 = lerpPt(a, b, 1 - inset);
-      ctx.strokeStyle = `rgba(104, 76, 46, ${0.10 + rr() * 0.08})`;
-      ctx.lineWidth = 0.8 + rr() * 0.6;
-      ctx.beginPath();
-      ctx.moveTo(p1[0], p1[1]);
-      ctx.lineTo(p2[0], p2[1]);
-      ctx.stroke();
-    }
-  }
-  // بقع وضربات فرشاة على السطح
-  for (let i = 0; i < 3; i++) {
-    const px = cx + (rr() - 0.5) * hw * 1.1;
-    const py = cy + (rr() - 0.5) * hh * 0.85;
-    ctx.fillStyle = rr() > 0.5 ? 'rgba(120, 92, 58, .13)' : 'rgba(255, 250, 232, .16)';
+  for (let i = 1; i <= 3; i++) {
+    const k = i / 4;
+    const p1 = [A[0] + (T[0] - A[0]) * k, A[1] + (T[1] - A[1]) * k];
+    const p2 = [A[0] + (L[0] - A[0]) * k * 1.1, A[1] + (L[1] - A[1]) * k * 1.1];
+    const p3 = [B2[0] + (B[0] - B2[0]) * k, B2[1] + (B[1] - B2[1]) * k];
+    ctx.strokeStyle = `rgba(96, 58, 30, ${0.12 + rr() * 0.06})`;
+    ctx.lineWidth = 0.7;
     ctx.beginPath();
-    ctx.ellipse(px, py, 1.8 + rr() * 2.6, 1 + rr() * 1.4, rr() * 2, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.moveTo(p1[0], p1[1]);
+    ctx.lineTo(p3[0], p3[1]);
+    ctx.stroke();
+    void p2;
   }
   ctx.restore();
 
+  // حرف السطح: خط غامق، ورفيع نور فوقه
+  ctx.strokeStyle = 'rgba(52, 32, 16, .55)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(A[0], A[1]);
+  ctx.lineTo(B2[0], B2[1]);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255, 248, 226, .45)';
+  ctx.lineWidth = 0.9;
+  ctx.beginPath();
+  ctx.moveTo(A[0] - 0.8, A[1] + 0.6);
+  ctx.lineTo(B2[0] - 0.8, B2[1] + 0.6);
+  ctx.stroke();
+
   if (rim) {
-    // حافة السطح: حبر غامق، ومعاه خط نور رفيع على الضلع اللي ناحية الشمس
-    ctx.strokeStyle = 'rgba(52, 34, 18, .5)';
-    ctx.lineWidth = 1.7;
-    poly(ctx, pts);
+    // حرف الطنف
+    ctx.strokeStyle = 'rgba(46, 28, 14, .55)';
+    ctx.lineWidth = 1.6;
+    poly(ctx, [T, R, B, L]);
     ctx.stroke();
-    ctx.strokeStyle = 'rgba(255, 250, 232, .5)';
+    ctx.strokeStyle = 'rgba(255, 250, 232, .42)';
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(pts[3][0], pts[3][1]);
-    ctx.lineTo(pts[0][0], pts[0][1]);
-    ctx.lineTo(pts[1][0], pts[1][1]);
+    ctx.moveTo(L[0], L[1]);
+    ctx.lineTo(T[0], T[1]);
+    ctx.stroke();
+    // ضلّ الطنف على الحيطة
+    ctx.strokeStyle = 'rgba(56, 34, 16, .34)';
+    ctx.lineWidth = Math.max(2, hw * 0.16);
+    ctx.beginPath();
+    ctx.moveTo(L[0] + ov * 0.25, L[1] + 2.4);
+    ctx.lineTo(B[0], B[1] - eh * 0.06 + 2.4);
+    ctx.lineTo(R[0] - ov * 0.25, R[1] + 2.4);
     ctx.stroke();
   }
 }

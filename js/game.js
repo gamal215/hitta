@@ -2,7 +2,7 @@
 
 import { parse, resolve, encode, decode, clone, EMPTY } from './jiwar.js';
 import { BRUSHES, RULES, RULE_NOTES, DEFAULT_MAP, FIRST_MAP } from './rules.js';
-import * as art from './art.js?v=6';
+import * as art from './art.js?v=7';
 import * as sound from './sound.js';
 
 const STORE_KEY = 'hitta.v1';
