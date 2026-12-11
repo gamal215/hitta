@@ -3078,52 +3078,62 @@ export function drawWell(ctx, x, y, t = 0) {
   ctx.lineCap = 'round';
   ctx.beginPath();
   ctx.moveTo(-10, 0);
-  ctx.lineTo(-10, -19);
+  ctx.lineTo(-10, -28);
   ctx.moveTo(10, 0);
-  ctx.lineTo(10, -19);
+  ctx.lineTo(10, -28);
   ctx.stroke();
   // عارضة وحبل ودلو
   ctx.strokeStyle = '#6f5230';
   ctx.lineWidth = 1.6;
   ctx.beginPath();
-  ctx.moveTo(-11, -19);
-  ctx.lineTo(11, -19);
+  ctx.moveTo(-11, -28);
+  ctx.lineTo(11, -28);
   ctx.stroke();
   ctx.strokeStyle = '#d8c79f';
   ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.moveTo(0, -18.5);
-  ctx.lineTo(0, -9.5);
+  ctx.moveTo(0, -27.5);
+  ctx.lineTo(0, -11);
   ctx.stroke();
   ctx.fillStyle = '#b98b52';
   ctx.beginPath();
-  ctx.moveTo(-2.8, -9.5);
-  ctx.lineTo(2.8, -9.5);
-  ctx.lineTo(2.1, -5.4);
-  ctx.lineTo(-2.1, -5.4);
+  ctx.moveTo(-2.8, -11);
+  ctx.lineTo(2.8, -11);
+  ctx.lineTo(2.1, -6.6);
+  ctx.lineTo(-2.1, -6.6);
   ctx.closePath();
   ctx.fill();
   ctx.fillStyle = '#8d6536';
-  ctx.fillRect(-2.8, -9.8, 5.6, 1.1);
-  // سقف قشايب
+  ctx.fillRect(-2.8, -11.3, 5.6, 1.1);
+  // سقف قشايب عالي — الحجر والميّة يفضلوا هما الموضوع
   ctx.fillStyle = '#c08a4f';
   ctx.beginPath();
-  ctx.moveTo(-16, -18);
-  ctx.lineTo(0, -27.5);
-  ctx.lineTo(16, -18);
+  ctx.moveTo(-17, -27);
+  ctx.lineTo(0, -38);
+  ctx.lineTo(17, -27);
   ctx.closePath();
   ctx.fill();
   ctx.strokeStyle = 'rgba(120, 78, 36, .55)';
   ctx.lineWidth = 0.9;
   for (let i = -2; i <= 2; i += 1) {
     ctx.beginPath();
-    ctx.moveTo(i * 5.4, -18.6 - Math.abs(i) * 0.6);
-    ctx.lineTo(i * 3.2, -26 + Math.abs(i) * 1.1);
+    ctx.moveTo(i * 5.8, -27.6 - Math.abs(i) * 0.6);
+    ctx.lineTo(i * 3.4, -36.4 + Math.abs(i) * 1.2);
     ctx.stroke();
   }
-  ctx.fillStyle = 'rgba(58, 42, 24, .22)';
+  ctx.fillStyle = 'rgba(58, 42, 24, .2)';
   ctx.beginPath();
-  ctx.ellipse(0, -17.6, 16, 2.1, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, -26.6, 17, 2.1, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(90, 58, 26, .35)';
+  ctx.beginPath();
+  ctx.moveTo(-17, -27);
+  ctx.lineTo(0, -38);
+  ctx.lineTo(17, -27);
+  ctx.lineTo(14.6, -26.2);
+  ctx.lineTo(0, -36);
+  ctx.lineTo(-14.6, -26.2);
+  ctx.closePath();
   ctx.fill();
   // جرار جنب البير
   const jar = (jx, jy, sc) => {
@@ -3273,6 +3283,80 @@ export function drawMarket(ctx, x, y, t = 0) {
   ctx.fill();
   ctx.fillStyle = '#b9905a';
   ctx.fillRect(-26.4, -6.4, 4.8, 1.6);
+  ctx.restore();
+}
+
+// دكان على الشارع التاني: مظلة بلون، لافتة، ومنضدة عليها بضاعة
+export function drawShop(ctx, x, y, kind = 0, t = 0) {
+  const pal = [
+    { awn: '#3f8f8a', awn2: '#f0e6cd', sign: '#2f6f6b' },
+    { awn: '#c8674a', awn2: '#f7ecd6', sign: '#9c4b33' },
+    { awn: '#c9a13f', awn2: '#f8f0d8', sign: '#96742a' },
+  ][kind % 3];
+  const k = 1.35;
+  const sway = Math.sin(t * 1.6 + kind * 2) * 1.1;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(k, k);
+  ctx.fillStyle = 'rgba(58, 42, 24, .16)';
+  ctx.beginPath();
+  ctx.ellipse(0, 3, 18, 7.4, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // واجهة الدكان
+  ctx.fillStyle = '#e8dcc2';
+  ctx.fillRect(-13, -17, 26, 17);
+  ctx.fillStyle = '#d6c8ab';
+  ctx.fillRect(-13, -17, 26, 2.4);
+  // باب
+  ctx.fillStyle = '#7a5632';
+  ctx.fillRect(-4.5, -9, 9, 9);
+  ctx.fillStyle = 'rgba(255, 250, 235, .5)';
+  ctx.fillRect(-4.5, -9, 2, 9);
+  // لافتة فوق الباب
+  ctx.fillStyle = pal.sign;
+  ctx.fillRect(-9, -16, 18, 5);
+  ctx.fillStyle = 'rgba(255, 255, 255, .75)';
+  ctx.fillRect(-6.5, -14.4, 5, 1.2);
+  ctx.fillRect(-0.5, -14.4, 4, 1.2);
+  // مظلة مخططة
+  const stripes = 5;
+  const span = 40;
+  const w = span / stripes;
+  for (let i = 0; i < stripes; i += 1) {
+    ctx.fillStyle = i % 2 ? pal.awn2 : pal.awn;
+    const x0 = -span / 2 + i * w;
+    const s0 = sway * (i / (stripes - 1));
+    const s1 = sway * ((i + 1) / (stripes - 1));
+    ctx.beginPath();
+    ctx.moveTo(x0, -17 + s0);
+    ctx.lineTo(x0 + w, -17 + s1);
+    ctx.lineTo(x0 + w, -23 + s1);
+    ctx.lineTo(x0, -23 + s0);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.fillStyle = 'rgba(58, 42, 24, .15)';
+  ctx.beginPath();
+  ctx.ellipse(0, -16.6 + sway * 0.5, 20, 1.8, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // منضدة بضاعة على الجنب
+  ctx.fillStyle = '#b98b52';
+  ctx.fillRect(9, -6, 12, 6);
+  ctx.fillStyle = '#9a6f3c';
+  ctx.fillRect(9, -2, 12, 2);
+  ctx.fillStyle = '#7ea254';
+  ctx.beginPath();
+  ctx.arc(13, -7.6, 2.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#d8b071';
+  ctx.beginPath();
+  ctx.arc(17.6, -7.4, 2, 0, Math.PI * 2);
+  ctx.fill();
+  // صندوق على الشمال
+  ctx.fillStyle = '#c79a63';
+  ctx.fillRect(-19, -6, 8, 6);
+  ctx.fillStyle = '#a87b47';
+  ctx.fillRect(-19, -6, 8, 1.8);
   ctx.restore();
 }
 

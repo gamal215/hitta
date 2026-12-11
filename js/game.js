@@ -34,6 +34,7 @@ const state = {
   goal: 0,
   market: null,
   well: null,
+  shops: null,
   coinCount: 0,
   coinAt: 0,
   birds: [],
@@ -602,6 +603,7 @@ function paint(x, y) {
   }
   checkGoal(x, y);
   checkMilestone();
+  checkTown();
   if (state.goal >= GOALS.length) renderGoal();
 }
 
@@ -919,6 +921,12 @@ function render() {
   if (state.market) {
     const m = art.tileCenter(state.market.x, state.market.y);
     art.drawMarket(ctx, m.cx + dx, m.cy + dy, state.t);
+  }
+  if (state.shops && state.shops.length) {
+    for (const sh of state.shops) {
+      const sc = art.tileCenter(sh.x, sh.y);
+      art.drawShop(ctx, sc.cx + dx, sc.cy + dy, sh.kind, state.t);
+    }
   }
 
   // موجة النسيم على الزرع
@@ -1250,7 +1258,7 @@ window.__frameErrors = 0;
 window.__err = window.__err || null;
 
 function debugTitle() {
-  document.title = `err=${window.__err || 'none'} ferr=${window.__frameErrors} t=${state.t.toFixed(2)} w0=${state.walkers[0] ? state.walkers[0].fx.toFixed(2)+','+state.walkers[0].fy.toFixed(2) : 'x'} palms=${statics ? statics.movers.palms.length : 0} anim=${state.animals.length} boats=${state.riverBoats.length} walkers=${state.walkers.length} crit=${state.critters ? state.critters.length : 0} df=${state.critters ? state.critters.filter((c) => c.kind === 'dragonfly').length : 0} dust=${state.dust ? state.dust.length : 0} hv=${state.harvest ? state.harvest.length : 0} goal=${state.goal} build=${lastBuildMs} fr=${window.__frameCount || 0} bf=${state.critters ? state.critters.filter((c) => c.kind === 'butterfly').length : 0}`;
+  document.title = `err=${window.__err || 'none'} ferr=${window.__frameErrors} t=${state.t.toFixed(2)} w0=${state.walkers[0] ? state.walkers[0].fx.toFixed(2)+','+state.walkers[0].fy.toFixed(2) : 'x'} palms=${statics ? statics.movers.palms.length : 0} anim=${state.animals.length} boats=${state.riverBoats.length} walkers=${state.walkers.length} crit=${state.critters ? state.critters.length : 0} df=${state.critters ? state.critters.filter((c) => c.kind === 'dragonfly').length : 0} dust=${state.dust ? state.dust.length : 0} hv=${state.harvest ? state.harvest.length : 0} goal=${state.goal} shops=${state.shops ? state.shops.length : 0} build=${lastBuildMs} fr=${window.__frameCount || 0} bf=${state.critters ? state.critters.filter((c) => c.kind === 'butterfly').length : 0}`;
 }
 
 function frame(now) {
@@ -1430,6 +1438,7 @@ function countTiles(kind) {
 }
 
 const VILLAGE_GOAL = 10;
+const TOWN_GOAL = 20;
 
 function arabicNum(n) {
   return String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
@@ -1490,6 +1499,70 @@ function checkMilestone() {
   }
 }
 
+// عشرين بيت: شارع تاني بيتشق، ودكاكين بتفتح عليه
+function checkTown() {
+  if (state.shops || !state.market || houseCount() < TOWN_GOAL) return;
+  const houses = [];
+  state.grid.forEach((row, y) => row.forEach((kind, x) => { if (kind === 'h') houses.push({ x, y }); }));
+  const mid = houses[Math.floor(houses.length / 2)] || { x: 9, y: 7 };
+  const okLand = (x, y) => {
+    const row = state.grid[y];
+    if (!row) return false;
+    const k = row[x];
+    return k === '.' || k === 't';
+  };
+  const dirs = [[1, 0], [0, 1], [1, 1], [-1, 0], [0, -1], [-1, 1], [1, -1]];
+  let street = null;
+  for (const [ux, uy] of dirs) {
+    for (let start = 2; start <= 5 && !street; start += 1) {
+      const line = [];
+      let good = true;
+      for (let i = 0; i < 7; i += 1) {
+        const x = mid.x + ux * (start + i);
+        const y = mid.y + uy * (start + i);
+        if (!okLand(x, y)) { good = false; break; }
+        line.push({ x, y });
+      }
+      if (good) street = line;
+    }
+    if (street) break;
+  }
+  if (!street) return;
+  for (const tile of street) state.grid[tile.y][tile.x] = 'r';
+  // دكاكين على جنب الشارع
+  const shops = [];
+  const used = new Set();
+  const around = [[0, 1], [0, -1], [1, 0], [-1, 0]];
+  for (let i = 1; i < street.length && shops.length < 3; i += 2) {
+    for (const [ax, ay] of around) {
+      const x = street[i].x + ax;
+      const y = street[i].y + ay;
+      const key = x + ',' + y;
+      if (used.has(key) || !okLand(x, y)) continue;
+      if (state.grid[y][x] === 'h' || state.grid[y][x] === 'r') continue;
+      used.add(key);
+      shops.push({ x, y, kind: shops.length });
+      break;
+    }
+  }
+  state.shops = shops;
+  rebuild();
+  // نفس لحظة التحوّل، بس أوضح: غبار على الشارع ونغمة والتاج بيدخل
+  for (let i = 0; i < 9; i += 1) {
+    const tile = street[Math.min(street.length - 1, i)];
+    const c = art.tileCenter(tile.x, tile.y);
+    state.dust.push({ x: c.cx + (i % 2 ? 6 : -6), y: c.cy + 3, t0: null, seed: i * 1.7 });
+  }
+  sound.villageChime();
+  renderGoal(true);
+  const gbox = document.getElementById('goal');
+  if (gbox) {
+    gbox.classList.remove('arrive');
+    void gbox.offsetWidth;
+    gbox.classList.add('arrive');
+  }
+}
+
 function renderGoal(justDone) {
   const box = document.getElementById('goal');
   const dots = document.getElementById('goalDots');
@@ -1500,10 +1573,17 @@ function renderGoal(justDone) {
     // بعد الخطوات: هدف القرية، والعدد باين عشان اللاعب يعرف فاضل كام
     const n = houseCount();
     box.classList.remove('done');
-    if (state.market) {
-      text.textContent = state.coinCount > 0 ? `السوق شغال · ${arabicNum(state.coinCount)} دخل` : 'السوق شغال';
+    if (state.shops && state.shops.length) {
+      text.textContent = `الشارع شغال · ${arabicNum(state.coinCount)} دخل`;
       dots.classList.add('many');
       dots.innerHTML = '';
+    } else if (state.market) {
+      // الهدف التاني: عشرين بيت بيفتحوا شارع تاني ودكاكين
+      const c = Math.min(n, TOWN_GOAL);
+      text.textContent = `الشارع التاني · ${arabicNum(c)}/${arabicNum(TOWN_GOAL)} بيت`;
+      dots.classList.add('many');
+      const filled = Math.ceil(c / 2);
+      dots.innerHTML = Array.from({ length: 10 }, (_, i) => `<i class="${i < filled ? 'on' : ''}"></i>`).join('');
     } else {
       text.textContent = `القرية ${arabicNum(Math.min(n, VILLAGE_GOAL))}/${arabicNum(VILLAGE_GOAL)} بيت`;
       dots.classList.add('many');
