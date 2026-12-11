@@ -606,7 +606,6 @@ function paint(x, y) {
   }
   checkGoal(x, y);
   checkMilestone();
-  checkTown();
   if (state.goal >= GOALS.length) renderGoal();
 }
 
@@ -821,7 +820,7 @@ function update(dt) {
   if (state.market && state.t > state.coinAt) {
     state.coinAt = state.t + 3.5 + Math.random() * 2;
     // كل دكان بيزوّد الدخل، وإلا السعر بيغلى والدخل ثابت فاللوب بتقف
-    state.coinCount += 2 + (state.shops ? state.shops.length : 0);
+    state.coinCount += 2 + 2 * (state.shops ? state.shops.length : 0);
     const ctr = art.tileCenter(state.market.x, state.market.y);
     state.coins.push({ x: ctr.cx + (Math.random() - 0.5) * 12, y: ctr.cy - 12, t0: null });
     if (state.coins.length > 6) state.coins.shift();
@@ -1465,7 +1464,8 @@ function countTiles(kind) {
 
 const VILLAGE_GOAL = 10;
 const TOWN_GOAL = 20;
-const BUY_BASE = 10;
+const STREET_COST = 5;
+const SHOP_BASE = 16;
 
 function arabicNum(n) {
   return String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
@@ -1527,8 +1527,8 @@ function checkMilestone() {
 }
 
 // عشرين بيت: شارع تاني بيتشق، ودكاكين بتفتح عليه
-function checkTown() {
-  if (state.street || !state.market || houseCount() < TOWN_GOAL) return;
+function openStreet() {
+  if (state.street || !state.market) return false;
   const houses = [];
   state.grid.forEach((row, y) => row.forEach((kind, x) => { if (kind === 'h') houses.push({ x, y }); }));
   const mid = houses[Math.floor(houses.length / 2)] || { x: 9, y: 7 };
@@ -1581,7 +1581,7 @@ function checkTown() {
     state.grid.forEach((row, y) => row.forEach((kind, x) => { if (kind === 'r') roads.push({ x, y }); }));
     if (roads.length) street = roads.slice(0, 4);
   }
-  if (!street) return;
+  if (!street) return false;
   for (const tile of street) state.grid[tile.y][tile.x] = 'r';
   // دكاكين على جنب الشارع
   const shops = [];
@@ -1617,11 +1617,14 @@ function checkTown() {
     void gbox.offsetWidth;
     gbox.classList.add('arrive');
   }
+  return true;
 }
 
 function buyCost() {
-  // السعر بيغلى ١.٥× مع كل دكان: ١٠، ١٥، ٢٣، ٣٤، ٥١…
-  return Math.round(BUY_BASE * Math.pow(1.5, state.buyCount));
+  // الشارع أول مشترى وبيتكلف قليل، وبعده الدكاكين ١٥، ٢٣، ٣٤، ٥١…
+  if (!state.street) return STREET_COST;
+  const n = Math.max(0, state.buyCount - 1);
+  return Math.round(SHOP_BASE * Math.pow(1.5, n));
 }
 
 // زرار الشراء: بيبان بعد ما الشارع يفتح، وسعره بيغلى مع كل دكان
@@ -1630,9 +1633,10 @@ function renderBuy(flash) {
   const txt = document.getElementById('buyText');
   if (!btn || !txt) return;
   if (!state.market) { btn.hidden = true; return; }
+  if (!state.street && houseCount() < TOWN_GOAL) { btn.hidden = true; return; }
   btn.hidden = false;
   const cost = buyCost();
-  txt.textContent = `${state.street ? 'دكان جديد' : 'دكان'} · ${arabicNum(cost)} فلوس`;
+  txt.textContent = `${state.street ? 'دكان جديد' : 'افتح الشارع'} · ${arabicNum(cost)} فلوس`;
   btn.classList.toggle('off', state.coinCount < cost);
   if (flash) {
     btn.classList.remove('yes');
@@ -1650,56 +1654,37 @@ function buyShop() {
   // نقرة واحدة = شراء واحد، حتى لو الحدث اتنادى مرتين
   const now = performance.now();
   if (now - lastBuyAt < 400) return;
-  lastBuyAt = now;
   const cost = buyCost();
-  if (state.coinCount < cost) {
+  const deny = () => {
     buzz(9);
     const btn = document.getElementById('buyBtn');
     if (btn) { btn.classList.remove('yes'); void btn.offsetWidth; btn.classList.add('yes'); }
-    return;
-  }
+  };
+  if (state.coinCount < cost) { deny(); return; }
   const okLand = (x, y) => {
     const row = state.grid[y];
     if (!row) return false;
     const k = row[x];
     return k === '.' || k === 't';
   };
-  state.coinCount = Math.max(0, state.coinCount - cost);
-  state.buyCount += 1;
+  // أول مشترى هو الشارع نفسه — بيتفتح لما البيوت توصل عشرين
   if (!state.street) {
-    // قبل الشارع: الدكان لازم يقف على طريق — ندور أرض فاضية جنب أي طريق
-    const roads = [];
-    state.grid.forEach((row, y) => row.forEach((kind, x) => { if (kind === 'r') roads.push({ x, y }); }));
-    let spot = null;
-    let bestD = 1e9;
-    for (const r of roads) {
-      for (const [ax, ay] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
-        const x = r.x + ax;
-        const y = r.y + ay;
-        const row = state.grid[y];
-        if (!row) continue;
-        if (row[x] !== '.' && row[x] !== 't') continue;
-        if (state.shops.some((sh) => sh.x === x && sh.y === y)) continue;
-        const d = Math.hypot(x - state.market.x, y - state.market.y);
-        if (d < bestD) { bestD = d; spot = { x, y }; }
-      }
-    }
-    if (!spot) spot = freeSpot(state.market.x, state.market.y, 1.4);
-    if (spot) {
-      state.shops.push({ x: spot.x, y: spot.y, kind: state.shops.length % 3 });
-      const c0 = art.tileCenter(spot.x, spot.y);
-      for (let i = 0; i < 6; i += 1) {
-        const a0 = (i / 6) * Math.PI * 2;
-        state.dust.push({ x: c0.cx + Math.cos(a0) * 16, y: c0.cy + Math.sin(a0) * 8 + 2, t0: null, seed: i * 1.9 });
-      }
-    }
-    sound.villageChime();
+    if (houseCount() < TOWN_GOAL) { deny(); return; }
+    const opened = openStreet();
+    if (!opened) { deny(); return; }
+    lastBuyAt = now;
+    state.coinCount = Math.max(0, state.coinCount - cost);
+    state.buyCount += 1;
+    state.coinAt = state.t + 3.5 + Math.random() * 2;
     renderCash(true);
     renderBuy(true);
     renderGoal();
     save();
     return;
   }
+  lastBuyAt = now;
+  state.coinCount = Math.max(0, state.coinCount - cost);
+  state.buyCount += 1;
   const dir = state.streetDir || { x: 1, y: 0 };
   const last = state.street ? state.street[state.street.length - 1] : null;
   const grown = [];
@@ -1740,6 +1725,7 @@ function buyShop() {
   }
   rebuild();
   sound.villageChime();
+  state.coinAt = state.t + 3.5 + Math.random() * 2;
   renderCash(true);
   renderBuy(true);
   renderGoal();
@@ -2189,7 +2175,6 @@ function boot() {
   }
   // خريطة محفوظة: البير والسوق والدكاكين لازم يرجعوا من غير ما اللاعب يلمس حاجة
   checkMilestone();
-  checkTown();
   renderGoal();
   renderCash(false);
   renderBuy(false);
