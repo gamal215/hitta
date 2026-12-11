@@ -514,7 +514,7 @@ function drawLand(ctx, cx, cy, kind, pal, rand, exposed, wetState = 'dry') {
   }
 
   const inField = kind === 'f' || kind === 'p' || kind === 'palms' || kind === 'grove';
-  const tone = (Math.sin(cx * 0.004) * 7 + Math.cos(cy * 0.005) * 6) * (inField ? 0.22 : 0.55);
+  const tone = (Math.sin(cx * 0.004) * 7 + Math.cos(cy * 0.005) * 6) * (inField ? 0.40 : 0.95);
   poly(ctx, diamond(cx, cy), shade(colors[0], tone));
 
   ctx.save();
@@ -1757,7 +1757,7 @@ function shadow(ctx, cx, cy, w, alpha = 0.15) {
   ctx.rotate(curSun * 0.3);
   ctx.fillStyle = `rgba(40, 28, 16, ${alpha})`;
   ctx.beginPath();
-  ctx.ellipse(0, 0, w * (0.9 + Math.abs(curSun) * 0.55), w * 0.42, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 0, w * (1.15 + Math.abs(curSun) * 0.6), w * 0.46, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 }
@@ -1891,7 +1891,7 @@ export function buildStatic(width, height, cells, preset, fluid, scaleCap = 2, f
       }, nearWater(x, y, 2) ? (fl.embers ? 'burnt' : 'wet') : 'dry');
 
       if (cell.base === 'h') {
-        shadow(ctx, cx, cy + 4, 17, 0.18);
+        shadow(ctx, cx, cy + 4, 18, 0.30);
         const extra = drawHouse(ctx, cx, cy, pal, rand, cell.kind);
         if (extra?.sails) movers.sails.push(extra.sails);
         if (extra?.boats) movers.boats.push(extra.boats);
@@ -1902,15 +1902,16 @@ export function buildStatic(width, height, cells, preset, fluid, scaleCap = 2, f
           movers.chimneys.push({ x: cx + 7, y: cy - 30, seed: x * 31 + y * 17 });
         }
       } else if (cell.base === 'p') {
-        shadow(ctx, cx, cy + 3, 13, 0.14);
+        shadow(ctx, cx, cy + 3, 14, 0.24);
         drawPalm(ctx, cx - 5, cy + 2, pal, rand, 1);
         if (cell.kind === 'grove') drawPalm(ctx, cx + 10, cy + 7, pal, seeded(rand() * 1e9), 0.85);
       } else if (cell.kind === 'palms') {
-        shadow(ctx, cx, cy + 3, 11, 0.12);
+        shadow(ctx, cx, cy + 3, 12, 0.22);
         drawPalm(ctx, cx + 9, cy + 2, pal, rand, 0.85);
       } else if (cell.kind === 'shore') {
         movers.reeds.push(...reedBlades(cx, cy, rand));
       } else if ((cell.base === 't' || cell.base === 's') && rand() > 0.72) {
+        shadow(ctx, cx, cy + 2, 8, 0.16);
         drawShrub(ctx, cx, cy, pal, rand);
       }
     }
