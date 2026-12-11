@@ -1776,12 +1776,12 @@ export function mapBounds(width, height) {
  * يرسم الخريطة كلها مرة واحدة في كانفس مخزّن، ويرجّع مواضع الحاجات
  * المتحركة: طواحين، مراكب، مداخن، لمبات.
  */
-export function buildStatic(width, height, cells, preset, fluid) {
+export function buildStatic(width, height, cells, preset, fluid, scaleCap = 2, fast = false) {
   const pal = PRESETS[preset];
   const fl = typeof fluid === 'string' ? (FLUIDS[fluid] || FLUIDS.river) : (fluid || FLUIDS.river);
   const bounds = mapBounds(width, height);
   const canvas = document.createElement('canvas');
-  const scale = Math.min(2, window.devicePixelRatio || 1);
+  const scale = Math.min(scaleCap, window.devicePixelRatio || 1);
   canvas.width = Math.ceil(bounds.w * scale);
   canvas.height = Math.ceil(bounds.h * scale);
   const ctx = canvas.getContext('2d');
@@ -1927,7 +1927,7 @@ export function buildStatic(width, height, cells, preset, fluid) {
       if (cell && cell.base === 'w') waterList.push({ x, y });
     }
   }
-  if (waterList.length) {
+  if (waterList.length && !fast) {
     const snap = document.createElement('canvas');
     snap.width = canvas.width;
     snap.height = canvas.height;

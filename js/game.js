@@ -59,12 +59,15 @@ function curFluid() {
   return art.mixFluid(state.fluid, state.hue, state.density, art.PRESETS[state.preset]);
 }
 
-function rebuild() {
+function rebuild(fast = false) {
   const height = state.grid.length;
   const width = state.grid[0].length;
   const out = resolve(state.grid, RULES);
   state.cells = out.cells;
-  statics = art.buildStatic(width, height, out.cells, state.preset, curFluid());
+  // أثناء السحب بنرسم بدقّة أقل عشان الصباع ما تتلكّش، وبعد ما ترفع بترجع الدقّة الكاملة
+  const __b0 = performance.now();
+  statics = art.buildStatic(width, height, out.cells, state.preset, curFluid(), fast ? 1 : 2, fast);
+  lastBuildMs = Math.round(performance.now() - __b0);
 
   state.waterTiles = [];
   state.houses = [];
@@ -543,6 +546,9 @@ function tileFromPoint(px, py) {
 /* ---------------------------------------------------------------- اللمس --- */
 
 let painting = false;
+let dirty = false;
+let lastBuildMs = 0;
+let lastBuildT = -1;
 let moved = false;
 let startPoint = null;
 let strokeUndo = null;
@@ -570,7 +576,12 @@ function paint(x, y) {
   const ctr = art.tileCenter(x, y);
   state.dust.push({ x: ctr.cx, y: ctr.cy + 3, t0: null, seed: ((x * 1.7 + y * 2.3) % 6.28) });
   if (state.dust.length > 24) state.dust.shift();
-  rebuild();
+  if (painting) {
+    // بنأجّل البناء للفريم الجاي: البلاطات اللي بتتحط ورا بعض بتتبني مرة واحدة
+    dirty = true;
+  } else {
+    rebuild();
+  }
   if (!state.painted) {
     state.painted = true;
     document.body.classList.add('painted');
@@ -637,6 +648,11 @@ function endPointer(event) {
   pointers.delete(event.pointerId);
   if (pointers.size < 2) pinchStart = null;
 
+  if (dirty) {
+    dirty = false;
+    lastBuildT = state.t;
+    rebuild();
+  }
   if (painting && strokeUndo) {
     const changed = JSON.stringify(strokeUndo) !== JSON.stringify(state.grid);
     if (changed) {
@@ -1149,16 +1165,22 @@ window.__frameErrors = 0;
 window.__err = window.__err || null;
 
 function debugTitle() {
-  document.title = `err=${window.__err || 'none'} ferr=${window.__frameErrors} t=${state.t.toFixed(2)} w0=${state.walkers[0] ? state.walkers[0].fx.toFixed(2)+','+state.walkers[0].fy.toFixed(2) : 'x'} palms=${statics ? statics.movers.palms.length : 0} anim=${state.animals.length} boats=${state.riverBoats.length} walkers=${state.walkers.length} crit=${state.critters ? state.critters.length : 0} df=${state.critters ? state.critters.filter((c) => c.kind === 'dragonfly').length : 0} dust=${state.dust ? state.dust.length : 0} bf=${state.critters ? state.critters.filter((c) => c.kind === 'butterfly').length : 0}`;
+  document.title = `err=${window.__err || 'none'} ferr=${window.__frameErrors} t=${state.t.toFixed(2)} w0=${state.walkers[0] ? state.walkers[0].fx.toFixed(2)+','+state.walkers[0].fy.toFixed(2) : 'x'} palms=${statics ? statics.movers.palms.length : 0} anim=${state.animals.length} boats=${state.riverBoats.length} walkers=${state.walkers.length} crit=${state.critters ? state.critters.length : 0} df=${state.critters ? state.critters.filter((c) => c.kind === 'dragonfly').length : 0} dust=${state.dust ? state.dust.length : 0} build=${lastBuildMs} fr=${window.__frameCount || 0} bf=${state.critters ? state.critters.filter((c) => c.kind === 'butterfly').length : 0}`;
 }
 
 function frame(now) {
+  window.__frameCount = (window.__frameCount || 0) + 1;
   // بنطلب الفريم الجاي قبل أي شغل: كده أي استثناء مش هيوقف الحركة
   requestAnimationFrame(frame);
   try {
     const dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016);
     last = now;
     update(dt);
+    if (dirty && state.t - lastBuildT > 0.14) {
+      lastBuildT = state.t;
+      dirty = false;
+      rebuild(true);
+    }
     view.driftX = Math.sin(state.t * 0.11) * 6 + Math.sin(state.t * 0.037) * 3;
     view.driftY = Math.cos(state.t * 0.083) * 3.5;
     render();
