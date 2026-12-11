@@ -3286,78 +3286,187 @@ export function drawMarket(ctx, x, y, t = 0) {
   ctx.restore();
 }
 
-// دكان على الشارع التاني: مظلة بلون، لافتة، ومنضدة عليها بضاعة
+// دكاكين الشارع التاني — كل واحد بشكل مختلف عشان يتقروا كدكاكين
 export function drawShop(ctx, x, y, kind = 0, t = 0) {
-  const pal = [
-    { awn: '#3f8f8a', awn2: '#f0e6cd', sign: '#2f6f6b' },
-    { awn: '#c8674a', awn2: '#f7ecd6', sign: '#9c4b33' },
-    { awn: '#c9a13f', awn2: '#f8f0d8', sign: '#96742a' },
-  ][kind % 3];
   const k = 1.35;
   const sway = Math.sin(t * 1.6 + kind * 2) * 1.1;
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(k, k);
-  ctx.fillStyle = 'rgba(58, 42, 24, .16)';
-  ctx.beginPath();
-  ctx.ellipse(0, 3, 18, 7.4, 0, 0, Math.PI * 2);
-  ctx.fill();
-  // واجهة الدكان
-  ctx.fillStyle = '#e8dcc2';
-  ctx.fillRect(-13, -17, 26, 17);
-  ctx.fillStyle = '#d6c8ab';
-  ctx.fillRect(-13, -17, 26, 2.4);
-  // باب
-  ctx.fillStyle = '#7a5632';
-  ctx.fillRect(-4.5, -9, 9, 9);
-  ctx.fillStyle = 'rgba(255, 250, 235, .5)';
-  ctx.fillRect(-4.5, -9, 2, 9);
-  // لافتة فوق الباب
-  ctx.fillStyle = pal.sign;
-  ctx.fillRect(-9, -16, 18, 5);
-  ctx.fillStyle = 'rgba(255, 255, 255, .75)';
-  ctx.fillRect(-6.5, -14.4, 5, 1.2);
-  ctx.fillRect(-0.5, -14.4, 4, 1.2);
-  // مظلة مخططة
-  const stripes = 5;
-  const span = 40;
-  const w = span / stripes;
-  for (let i = 0; i < stripes; i += 1) {
-    ctx.fillStyle = i % 2 ? pal.awn2 : pal.awn;
-    const x0 = -span / 2 + i * w;
-    const s0 = sway * (i / (stripes - 1));
-    const s1 = sway * ((i + 1) / (stripes - 1));
+  if (kind === 0) {
+    // دكان واسع بسقف قماش سايح
+    ctx.fillStyle = 'rgba(58, 42, 24, .16)';
     ctx.beginPath();
-    ctx.moveTo(x0, -17 + s0);
-    ctx.lineTo(x0 + w, -17 + s1);
-    ctx.lineTo(x0 + w, -23 + s1);
-    ctx.lineTo(x0, -23 + s0);
+    ctx.ellipse(0, 3, 23, 8.4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ece0c6';
+    ctx.fillRect(-17, -17, 34, 17);
+    ctx.fillStyle = '#d6c8ab';
+    ctx.fillRect(-17, -17, 34, 2.2);
+    // قماش مشدود على عواميد، الحرف بيدلدل
+    ctx.strokeStyle = '#8a6a44';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-19, 0);
+    ctx.lineTo(-19, -18);
+    ctx.moveTo(19, 0);
+    ctx.lineTo(19, -18);
+    ctx.stroke();
+    ctx.fillStyle = '#3f8f8a';
+    ctx.beginPath();
+    ctx.moveTo(-22, -24);
+    ctx.lineTo(22, -24);
+    ctx.quadraticCurveTo(14, -20 + sway, 6, -21.4);
+    ctx.quadraticCurveTo(-6, -22.8 + sway, -22, -19.6);
     ctx.closePath();
     ctx.fill();
+    ctx.fillStyle = 'rgba(255, 255, 255, .28)';
+    ctx.beginPath();
+    ctx.moveTo(-22, -24);
+    ctx.lineTo(-6, -24);
+    ctx.lineTo(-8, -20.6);
+    ctx.lineTo(-22, -19.6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(40, 90, 86, .5)';
+    ctx.lineWidth = 0.8;
+    for (let i = -2; i <= 2; i += 1) {
+      ctx.beginPath();
+      ctx.moveTo(i * 8, -24);
+      ctx.quadraticCurveTo(i * 8 + 2, -21.5, i * 8, -20.4 + Math.abs(i) * 0.4);
+      ctx.stroke();
+    }
+    // باب وواجهة
+    ctx.fillStyle = '#7a5632';
+    ctx.fillRect(-5, -11, 10, 11);
+    ctx.fillStyle = 'rgba(255, 250, 235, .45)';
+    ctx.fillRect(-5, -11, 2.2, 11);
+    // صناديق بضاعة قصاد الدكان
+    ctx.fillStyle = '#c79a63';
+    ctx.fillRect(-16, -6, 9, 6);
+    ctx.fillRect(-16, -10, 9, 4);
+    ctx.fillStyle = '#a87b47';
+    ctx.fillRect(-16, -10, 9, 1.6);
+    ctx.fillRect(-16, -6, 9, 1.4);
+    ctx.fillStyle = '#c8674a';
+    ctx.beginPath();
+    ctx.arc(12, -8, 2.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#7ea254';
+    ctx.beginPath();
+    ctx.arc(16, -6.4, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (kind === 1) {
+    // دكان بمظلة مخططة وعربية جنبه
+    ctx.fillStyle = 'rgba(58, 42, 24, .16)';
+    ctx.beginPath();
+    ctx.ellipse(0, 3, 17, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#e8dcc2';
+    ctx.fillRect(-12, -16, 24, 16);
+    ctx.fillStyle = '#d6c8ab';
+    ctx.fillRect(-12, -16, 24, 2.2);
+    ctx.fillStyle = '#7a5632';
+    ctx.fillRect(-4, -10, 8, 10);
+    ctx.fillStyle = '#c8674a';
+    ctx.fillRect(-8, -15, 16, 4.4);
+    ctx.fillStyle = 'rgba(255, 255, 255, .7)';
+    ctx.fillRect(-5.6, -13.6, 4.4, 1.1);
+    ctx.fillRect(-0.2, -13.6, 3.6, 1.1);
+    const span = 34;
+    const stripes = 5;
+    const w = span / stripes;
+    for (let i = 0; i < stripes; i += 1) {
+      ctx.fillStyle = i % 2 ? '#f7ecd6' : '#c8674a';
+      const x0 = -span / 2 + i * w;
+      const s0 = sway * (i / (stripes - 1));
+      const s1 = sway * ((i + 1) / (stripes - 1));
+      ctx.beginPath();
+      ctx.moveTo(x0, -16 + s0);
+      ctx.lineTo(x0 + w, -16 + s1);
+      ctx.lineTo(x0 + w, -22 + s1);
+      ctx.lineTo(x0, -22 + s0);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.fillStyle = 'rgba(58, 42, 24, .15)';
+    ctx.beginPath();
+    ctx.ellipse(0, -15.6 + sway * 0.5, 17, 1.7, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // منضدة على اليمين
+    ctx.fillStyle = '#b98b52';
+    ctx.fillRect(8, -6, 11, 6);
+    ctx.fillStyle = '#9a6f3c';
+    ctx.fillRect(8, -2, 11, 1.8);
+    ctx.fillStyle = '#d8b071';
+    ctx.beginPath();
+    ctx.arc(12, -7.4, 2, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    // دكان بباب مقوّس ولافتة معلّقة بتتحرك
+    ctx.fillStyle = 'rgba(58, 42, 24, .16)';
+    ctx.beginPath();
+    ctx.ellipse(0, 3, 17, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#e6d9bf';
+    ctx.fillRect(-12, -16, 24, 16);
+    ctx.fillStyle = '#cfc0a2';
+    ctx.fillRect(-12, -16, 24, 2.2);
+    // باب مقوّس
+    ctx.fillStyle = '#5f4126';
+    ctx.beginPath();
+    ctx.moveTo(-5, 0);
+    ctx.lineTo(-5, -8);
+    ctx.quadraticCurveTo(0, -13, 5, -8);
+    ctx.lineTo(5, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 250, 235, .4)';
+    ctx.fillRect(-4.2, -6, 1.8, 6);
+    ctx.fillStyle = '#d8b44a';
+    ctx.beginPath();
+    ctx.arc(2.4, -5, 0.9, 0, Math.PI * 2);
+    ctx.fill();
+    // مظلة صغيرة فوق الباب
+    ctx.fillStyle = '#c9a13f';
+    ctx.beginPath();
+    ctx.moveTo(-10, -14);
+    ctx.lineTo(10, -14);
+    ctx.lineTo(7, -18);
+    ctx.lineTo(-7, -18);
+    ctx.closePath();
+    ctx.fill();
+    // لافتة معلّقة على كتيفة
+    const swing = Math.sin(t * 2.2 + 1.3) * 0.16;
+    ctx.save();
+    ctx.translate(13, -15);
+    ctx.rotate(swing);
+    ctx.strokeStyle = '#7a5632';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, 3.4);
+    ctx.stroke();
+    ctx.fillStyle = '#2f6f6b';
+    ctx.fillRect(-4.4, 3.4, 8.8, 6.4);
+    ctx.fillStyle = 'rgba(255, 255, 255, .8)';
+    ctx.fillRect(-3, 5.2, 5.4, 1.2);
+    ctx.fillRect(-3, 7.4, 3.6, 1);
+    ctx.restore();
+    // دكة وجرار
+    ctx.fillStyle = '#b98b52';
+    ctx.fillRect(-17, -4, 6, 4);
+    ctx.fillStyle = '#c4713f';
+    ctx.beginPath();
+    ctx.ellipse(-21, -2.4, 2.4, 2.8, 0, 0, Math.PI * 2);
+    ctx.fill();
   }
-  ctx.fillStyle = 'rgba(58, 42, 24, .15)';
-  ctx.beginPath();
-  ctx.ellipse(0, -16.6 + sway * 0.5, 20, 1.8, 0, 0, Math.PI * 2);
-  ctx.fill();
-  // منضدة بضاعة على الجنب
-  ctx.fillStyle = '#b98b52';
-  ctx.fillRect(9, -6, 12, 6);
-  ctx.fillStyle = '#9a6f3c';
-  ctx.fillRect(9, -2, 12, 2);
-  ctx.fillStyle = '#7ea254';
-  ctx.beginPath();
-  ctx.arc(13, -7.6, 2.2, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#d8b071';
-  ctx.beginPath();
-  ctx.arc(17.6, -7.4, 2, 0, Math.PI * 2);
-  ctx.fill();
-  // صندوق على الشمال
-  ctx.fillStyle = '#c79a63';
-  ctx.fillRect(-19, -6, 8, 6);
-  ctx.fillStyle = '#a87b47';
-  ctx.fillRect(-19, -6, 8, 1.8);
   ctx.restore();
+
+  if (kind === 1) {
+    // عربية وحمار واقفين جنب الدكان
+    drawDonkeyCart(ctx, x - 27, y + 7, 0, 1, '#8b7a63', 0.03);
+  }
 }
 
 // لمعة عملة فوق السوق

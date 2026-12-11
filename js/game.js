@@ -822,6 +822,7 @@ function update(dt) {
     state.coins.push({ x: ctr.cx + (Math.random() - 0.5) * 12, y: ctr.cy - 12, t0: null });
     if (state.coins.length > 6) state.coins.shift();
     renderGoal();
+    renderCash(true);
   }
   updateFog(dt);
   updateLife(dt);
@@ -1563,7 +1564,23 @@ function checkTown() {
   }
 }
 
+// شارة الدخل: الفلوس ما تتجمعش في مكان اللاعب مايشوفهاش
+function renderCash(bump) {
+  const box = document.getElementById('cash');
+  const num = document.getElementById('cashNum');
+  if (!box || !num) return;
+  if (!state.market) { box.hidden = true; return; }
+  box.hidden = false;
+  num.textContent = arabicNum(state.coinCount);
+  if (bump) {
+    box.classList.remove('bump');
+    void box.offsetWidth;
+    box.classList.add('bump');
+  }
+}
+
 function renderGoal(justDone) {
+  renderCash(false);
   const box = document.getElementById('goal');
   const dots = document.getElementById('goalDots');
   const text = document.getElementById('goalText');
