@@ -820,7 +820,7 @@ function update(dt) {
   if (state.market && state.t > state.coinAt) {
     state.coinAt = state.t + 3.5 + Math.random() * 2;
     // كل دكان بيزوّد الدخل، وإلا السعر بيغلى والدخل ثابت فاللوب بتقف
-    state.coinCount += 2 + 2 * (state.shops ? state.shops.length : 0);
+    state.coinCount += incomePerTick();
     const ctr = art.tileCenter(state.market.x, state.market.y);
     state.coins.push({ x: ctr.cx + (Math.random() - 0.5) * 12, y: ctr.cy - 12, t0: null });
     if (state.coins.length > 6) state.coins.shift();
@@ -1620,6 +1620,11 @@ function openStreet() {
   return true;
 }
 
+// دخل التكة الواحدة — الرقم اللي اللاعب بيحسب عليه
+function incomePerTick() {
+  return 2 + 2 * (state.shops ? state.shops.length : 0);
+}
+
 function buyCost() {
   // الشارع أول مشترى وبيتكلف قليل، وبعده الدكاكين ١٥، ٢٣، ٣٤، ٥١…
   if (!state.street) return STREET_COST;
@@ -1761,7 +1766,7 @@ function renderGoal(justDone) {
     const n = houseCount();
     box.classList.remove('done');
     if (state.street) {
-      text.textContent = `الشارع شغال · ${arabicNum(state.coinCount)} دخل`;
+      text.textContent = `الشارع شغال · ${arabicNum(incomePerTick())} دخل`;
       dots.classList.add('many');
       dots.innerHTML = '';
     } else if (state.market) {
