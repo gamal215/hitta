@@ -1920,6 +1920,22 @@ export function buildStatic(width, height, cells, preset, fluid, scaleCap = 2, f
   // (شيلنا حبل الغسيل بين البيوت: على مقاس البلاطة الصغير كان بيبان
   // زراير زرقة معلّقة على الحيطة مش هدوم. الغسيل بقى على السطوح فوق.)
 
+  // إضاءة الشمس على الجزيرة: الناحية اللي ناحية الشمس دافية، والتانية في ضلّها
+  {
+    const bx = bounds.minX + bounds.w * 0.26;
+    const by = bounds.minY + bounds.h * 0.16;
+    const rr = Math.max(bounds.w, bounds.h) * 1.05;
+    const lg = ctx.createRadialGradient(bx, by, 0, bx, by, rr);
+    lg.addColorStop(0, 'rgba(255, 216, 150, .24)');
+    lg.addColorStop(0.5, 'rgba(255, 198, 138, .08)');
+    lg.addColorStop(1, 'rgba(86, 56, 44, .18)');
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-atop';
+    ctx.fillStyle = lg;
+    ctx.fillRect(bounds.minX, bounds.minY, bounds.w, bounds.h);
+    ctx.restore();
+  }
+
   // انعكاس النخل والبيوت في المية
   const waterList = [];
   for (let y = 0; y < height; y++) {
