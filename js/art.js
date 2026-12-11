@@ -2190,7 +2190,8 @@ export function drawSky(ctx, w, h, preset, t = 0) {
   // هالة الشمس في ناحية اتجاه النور
   const warm = preset === 'dawn' ? '255, 226, 168' : '255, 236, 190';
   const rg = ctx.createRadialGradient(sx, sy, 0, sx, sy, Math.max(w, h) * 0.6);
-  rg.addColorStop(0, `rgba(${warm}, .55)`);
+  rg.addColorStop(0, `rgba(${warm}, .82)`);
+  rg.addColorStop(0.45, `rgba(${warm}, .3)`);
   rg.addColorStop(1, `rgba(${warm}, 0)`);
   ctx.fillStyle = rg;
   ctx.fillRect(0, 0, w, h);

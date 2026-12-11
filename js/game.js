@@ -2,7 +2,7 @@
 
 import { parse, resolve, encode, decode, clone, EMPTY } from './jiwar.js';
 import { BRUSHES, RULES, RULE_NOTES, DEFAULT_MAP, FIRST_MAP } from './rules.js';
-import * as art from './art.js?v=4';
+import * as art from './art.js?v=5';
 import * as sound from './sound.js';
 
 const STORE_KEY = 'hitta.v1';
@@ -916,6 +916,19 @@ function render() {
   // الخريطة والطبقة المتحركة في نفس المساحة
   const dx = -b.minX;
   const dy = -b.minY;
+
+  // ظلّ الجزيرة على المية: المية حوالين الشطّ بتبقى أغمق شوية
+  {
+    const sx2 = dx + b.w * 0.56, sy2 = dy + b.h * 0.6;
+    const sr = Math.max(b.w, b.h) * 0.66;
+    const sg = ctx.createRadialGradient(sx2, sy2, sr * 0.4, sx2, sy2, sr);
+    sg.addColorStop(0, 'rgba(28, 66, 84, .34)');
+    sg.addColorStop(0.6, 'rgba(28, 66, 84, .16)');
+    sg.addColorStop(1, 'rgba(28, 66, 84, 0)');
+    ctx.fillStyle = sg;
+    ctx.fillRect(dx - b.w * 0.3, dy - b.h * 0.3, b.w * 1.6, b.h * 1.6);
+  }
+
   ctx.drawImage(statics.canvas, 0, 0, b.w, b.h);
 
   // البير والسوق: بيظهروا لما القرية توصل عشرة بيوت
