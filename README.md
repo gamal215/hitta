@@ -1,6 +1,6 @@
 # حِتّة (Hitta)
 
-![حِتّة — لعبة بناء القرية بالرسم على الأرض](assets/screenshot.png)
+![حِتّة — لعبة بناء القرية بالرسم على الأرض](assets/screenshot.jpg)
 
 
 [English below ↓](#english)
