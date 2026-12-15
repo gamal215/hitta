@@ -1,4 +1,4 @@
-/* حِتّة — اللعبة: الحالة، الكاميرا، اللمس، الحلقة. © جمال أيمن */
+/* حِتّة — اللعبة: الحالة، الكاميرا، اللمس، الحلقة. © جمال أيمن ٢٠٢٦ */
 
 import { parse, resolve, encode, decode, clone, EMPTY } from './jiwar.js';
 import { BRUSHES, RULES, RULE_NOTES, DEFAULT_MAP, FIRST_MAP } from './rules.js';
@@ -1423,7 +1423,7 @@ function makePostcard() {
   c.textAlign = 'left';
   c.fillStyle = soft;
   c.font = font(20, 400);
-  c.fillText('© جمال أيمن', 56, H - 30);
+  c.fillText('© جمال أيمن ٢٠٢٦', 56, H - 30);
   c.font = font(17, 400);
   c.fillStyle = pal.night ? 'rgba(242, 231, 211, .5)' : 'rgba(59, 43, 28, .45)';
   c.fillText('gamal215.github.io/hitta', 56, H - 58);
