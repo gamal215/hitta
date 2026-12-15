@@ -32,6 +32,10 @@ const state = {
   harvest: [],
   coins: [],
   goal: 0,
+  cursor: null,
+  clockOn: false,
+  clockLeft: 300,
+  finished: '',
   market: null,
   well: null,
   shops: null,
@@ -633,6 +637,7 @@ canvas.addEventListener('pointerdown', (event) => {
   painting = true;
   beginStroke();
   const tile = tileFromPoint(event.clientX, event.clientY);
+  if (tile) state.cursor = tile;
   if (tile) {
     if (state.grid[tile.y][tile.x] === state.brush) {
       // ضغطة على بلاطة هي أصلًا كده: بنردّ بلمسة خفيفة عشان ما تحسّش إنها ضاعت
@@ -647,6 +652,8 @@ canvas.addEventListener('pointerdown', (event) => {
 });
 
 canvas.addEventListener('pointermove', (event) => {
+  const hover = tileFromPoint(event.clientX, event.clientY);
+  if (hover) state.cursor = hover;
   if (!pointers.has(event.pointerId)) return;
   pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
 
@@ -1240,6 +1247,42 @@ function render() {
 
   ctx.restore();
 
+  // مؤشر اللاعب: البلاطة اللي تحت إيده — علامة واضحة على الشاشة
+  if (state.cursor && !state.finished) {
+    const c = art.tileCenter(state.cursor.x, state.cursor.y);
+    const sx = view.ox + (view.driftX || 0) + (c.cx - statics.bounds.minX) * view.scale;
+    const sy = view.oy + (view.driftY || 0) + (c.cy - statics.bounds.minY) * view.scale;
+    const hw = (art.TW / 2) * view.scale;
+    const hh = (art.TH / 2) * view.scale;
+    const pulse = 0.55 + 0.45 * Math.sin(state.t * 3.4);
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.beginPath();
+    ctx.moveTo(sx, sy - hh);
+    ctx.lineTo(sx + hw, sy);
+    ctx.lineTo(sx, sy + hh);
+    ctx.lineTo(sx - hw, sy);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(255,212,0,.22)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(28,22,14,.7)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,212,0,' + pulse.toFixed(2) + ')';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    // دبوس فوق البلاطة: مكان اللاعب
+    ctx.beginPath();
+    ctx.arc(sx, sy - hh - 10, 5, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(28,22,14,.85)';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(sx, sy - hh - 10, 3, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255,212,0,1)';
+    ctx.fill();
+    ctx.restore();
+  }
+
   // طيور بعيدة: في مساحة الشاشة فوق الخريطة
   for (const bird of state.birds) {
     const k = state.t * 0.9 + bird.phase;
@@ -1275,6 +1318,7 @@ function frame(now) {
     const dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016);
     last = now;
     update(dt);
+    tickClock(dt);
     if (dirty && state.t - lastBuildT > 0.14) {
       lastBuildT = state.t;
       dirty = false;
@@ -1764,6 +1808,76 @@ function renderCash(bump) {
   }
 }
 
+/* ------------------------------------------------- ساعة الشمس والنهاية --- */
+/* المعيار: لعبة كاملة في ٥ دقايق — هدف مكتوب، حاجة تتجمع، حاجة تخسرك،
+   وشاشة نهاية بالسبب وزر «من الأول». */
+const DAY_SECONDS = 300;
+
+function startClock() {
+  if (state.clockOn || state.finished) return;
+  state.clockOn = true;
+  state.clockLeft = DAY_SECONDS;
+  const box = document.getElementById('clock');
+  if (box) box.hidden = false;
+  renderClock();
+}
+
+function renderClock() {
+  const fill = document.getElementById('clockFill');
+  const num = document.getElementById('clockNum');
+  const box = document.getElementById('clock');
+  if (!fill || !num || !box) return;
+  const left = Math.max(0, state.clockLeft);
+  const pct = Math.max(0, Math.min(1, left / DAY_SECONDS));
+  fill.style.width = (pct * 100).toFixed(1) + '%';
+  const m = Math.floor(left / 60);
+  const sec = Math.floor(left % 60);
+  num.textContent = arabicNum(m) + ':' + arabicNum(String(sec).padStart(2, '0'));
+  box.classList.toggle('late', left < 45);
+}
+
+function endGame(kind) {
+  if (state.finished) return;
+  state.finished = kind;
+  state.clockOn = false;
+  const houses = houseCount();
+  const box = document.getElementById('end');
+  const title = document.getElementById('endTitle');
+  const why = document.getElementById('endWhy');
+  const stats = document.getElementById('endStats');
+  const badge = document.getElementById('endBadge');
+  const keep = document.getElementById('endKeep');
+  if (!box) return;
+  if (kind === 'win') {
+    badge.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18"/><path d="M7 20v-6l5-4 5 4v6"/><path d="M10 20v-4h4v4"/><circle cx="19" cy="6" r="2"/></svg>';
+    title.textContent = 'القرية كملت';
+    why.textContent = 'وصلت ' + arabicNum(VILLAGE_GOAL) + ' بيوت قبل ما الشمس تغرب. الحتة بقت قرية، والفلاحين سكنوها.';
+    if (keep) keep.hidden = false;
+    buzz(30);
+  } else {
+    badge.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="4"/><path d="M3 19h18"/><path d="M12 5v2M5 8l1.4 1.4M19 8l-1.4 1.4"/></svg>';
+    title.textContent = 'الشمس غربت';
+    const short = Math.max(0, VILLAGE_GOAL - houses);
+    why.textContent = 'القرية وقفت عند ' + arabicNum(houses) + ' بيوت، وكان فاضل ' + arabicNum(short) + ' قبل الغروب.';
+    if (keep) keep.hidden = true;
+    buzz(60);
+  }
+  if (stats) {
+    stats.innerHTML = '<li><b>' + arabicNum(houses) + '</b>بيوت</li>' +
+      '<li><b>' + arabicNum(state.coinCount || 0) + '</b>فلوس</li>' +
+      '<li><b>' + arabicNum(VILLAGE_GOAL) + '</b>الهدف</li>';
+  }
+  box.hidden = false;
+}
+
+function tickClock(dt) {
+  if (!state.clockOn || state.finished) return;
+  state.clockLeft -= dt;
+  renderClock();
+  if (houseCount() >= VILLAGE_GOAL) { endGame('win'); return; }
+  if (state.clockLeft <= 0) { state.clockLeft = 0; endGame('lose'); }
+}
+
 function renderGoal(justDone) {
   renderCash(false);
   renderBuy(false);
@@ -1773,6 +1887,7 @@ function renderGoal(justDone) {
   if (!box || !dots || !text) return;
   for (const b of document.querySelectorAll('.brush')) b.classList.remove('need');
   if (state.goal >= GOALS.length) {
+    startClock();
     // بعد الخطوات: هدف القرية، والعدد باين عشان اللاعب يعرف فاضل كام
     const n = houseCount();
     box.classList.remove('done');
@@ -2159,6 +2274,10 @@ function boot() {
   wire();
   buildPalette();
   buildRulesSheet();
+  // ?fresh=1 معناها ابدأ من الأول: امسح المحفوظ قبل ما تقرا
+  if (new URLSearchParams(location.search).has('fresh')) {
+    try { localStorage.removeItem(STORE_KEY); } catch (e) { /* مفيش تخزين */ }
+  }
   const saved = load();
   const fluidParam = new URLSearchParams(location.search).get('fluid');
   if (fluidParam && art.FLUID_KEYS.includes(fluidParam)) state.fluid = fluidParam;
@@ -2220,7 +2339,42 @@ function boot() {
       console.error(err);
     }
   }
-  else requestAnimationFrame(frame);
+  const again = document.getElementById('endAgain');
+  if (again) again.addEventListener('click', () => {
+    // «من الأول» يعني أرض فاضية فعلًا، مش نفس الحتة المحفوظة
+    try { localStorage.removeItem(STORE_KEY); } catch (e) { /* مفيش تخزين */ }
+    const u = new URL(location.href);
+    u.searchParams.delete('code');
+    u.searchParams.set('fresh', '1');
+    location.replace(u.toString());
+  });
+  const keep = document.getElementById('endKeep');
+  if (keep) keep.addEventListener('click', () => {
+    document.getElementById('end').hidden = true;
+    state.finished = 'free';
+    state.clockOn = false;
+    const clock = document.getElementById('clock');
+    if (clock) clock.hidden = true;
+  });
+
+  // مؤشر اللاعب يبدأ في نص الشاشة عشان يبان من أول لحظة
+  setTimeout(() => {
+    if (!state.cursor) {
+      const t = tileFromPoint(vw / 2, vh / 2);
+      if (t) state.cursor = t;
+    }
+  }, 600);
+
+  // ?debug=1 بيدي أدوات للاختبار بس (مش بيشتغل في اللعب العادي)
+  if (query.has('debug')) {
+    window.__hitta = {
+      state, paint, houseCount, endGame,
+      setBrush,
+      cells: () => state.grid.map((r, y) => r.map((k, x) => (k === '.' ? null : { x, y, k })).filter(Boolean)),
+    };
+  }
+
+  if (!query.has('postcard')) requestAnimationFrame(frame);
   setTimeout(() => document.body.classList.add('ready'), 60);
 }
 

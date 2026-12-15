@@ -36,6 +36,12 @@
   <span class="goal-text" id="goalText">حُط بيت</span>
 </div>
 
+<div class="clock" id="clock" hidden>
+  <span class="clock-sun" id="clockSun" aria-hidden="true">☀</span>
+  <span class="clock-bar" aria-hidden="true"><i id="clockFill"></i></span>
+  <span class="clock-num" id="clockNum">٥:٠٠</span>
+</div>
+
 <div class="cash" id="cash" hidden>
   <span class="cash-coin" aria-hidden="true"></span>
   <span id="cashNum">٠</span>
@@ -87,7 +93,7 @@
     <h2 id="rulesTitle">إزاي القرية بتكبر؟</h2>
     <p>إنت مش بتبني… إنت بتلوّن. كل بلاطة بتبص على اللي حواليها وتقرّر تبقى إيه:</p>
     <ul id="ruleList"></ul>
-    <p class="small">ومرات الضبابة بتعدّي على أرضك وتسيب وراها نخل أو بيت… من غير ما تطلب منها. مفيش وقت ولا خسارة، وأي غلطة بترجعها بزرار التراجع.</p>
+    <p class="small">ومرات الضبابة بتعدّي على أرضك وتسيب وراها نخل أو بيت… من غير ما تطلب منها. عندك ٥ دقايق توصل القرية ١٠ بيوت قبل ما الشمس تغرب، وأي غلطة بترجعها بزرار التراجع.</p>
     <p class="small" style="text-align:center;opacity:.7;margin:16px 0 2px">© جمال أيمن ٢٠٢٦</p>
     <button id="clearBtn" class="wide ghost" type="button">فضّي الأرض</button>
   </div>
@@ -95,7 +101,17 @@
 
 <div id="toast" role="status" aria-live="polite"></div>
 
-<script type="module" src="js/game.js?v=8"></script>
+<div class="end" id="end" hidden>
+  <div class="end-card" role="dialog" aria-modal="true" aria-labelledby="endTitle">
+    <div class="end-badge" id="endBadge" aria-hidden="true"></div>
+    <h2 id="endTitle">القرية كملت</h2>
+    <p class="end-why" id="endWhy"></p>
+    <ul class="end-stats" id="endStats"></ul>
+    <button class="end-again" id="endAgain" type="button">من الأول</button>
+    <button class="end-keep" id="endKeep" type="button" hidden>كمّل اللعب</button>
+  </div>
+</div>
 
+<script type="module" src="js/game.js?v=9"></script>
 </body>
 </html>
