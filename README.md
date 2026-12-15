@@ -35,7 +35,7 @@
 
 محرّك القواعد نفسه منفصل في مكتبة صغيرة اسمها [جوار](https://github.com/gamal215/jiwar)، ونسخة منه متضمنة هنا في `js/jiwar.js`.
 
-الترخيص: MIT. © جمال أيمن
+الترخيص: جميع الحقوق محفوظة (All rights reserved). © جمال أيمن ٢٠٢٦
 
 ---
 
@@ -51,4 +51,4 @@ Vanilla HTML/CSS/JS, about 169 KB in total, no images (all art is drawn in code)
 
 Run it by opening `index.html`, or play it at <https://gamal215.github.io/hitta/>.
 
-MIT © Gamal Ayman
+All rights reserved © Gamal Ayman 2026
