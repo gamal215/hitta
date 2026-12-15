@@ -913,7 +913,7 @@ function render() {
   const b = statics.bounds;
 
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  art.drawSky(ctx, vw, vh, state.preset, state.t);
+  art.drawSky(ctx, vw, vh, state.preset, state.t, state.clockOn ? Math.max(0, state.clockLeft / DAY_SECONDS) : 1);
   art.drawClouds(ctx, vw, vh, state.t, state.preset);
 
   ctx.save();

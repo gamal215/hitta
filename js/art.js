@@ -2195,7 +2195,7 @@ export function skyMoon(w, h, preset) {
   };
 }
 
-export function drawSky(ctx, w, h, preset, t = 0) {
+export function drawSky(ctx, w, h, preset, t = 0, prog = 1) {
   const pal = PRESETS[preset];
   const g = ctx.createLinearGradient(0, 0, 0, h);
   // سما بثلاث درجات: فوق بارد، والنص دافي، والأفق فاتح — زي الفجر
@@ -2209,9 +2209,23 @@ export function drawSky(ctx, w, h, preset, t = 0) {
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, w, h);
 
+  // السما بتدفى كل ما الوقت يقرّب من الغروب
+  if (!pal.night && prog < 1) {
+    const warmA = (1 - Math.max(0, Math.min(1, prog))) * 0.30;
+    const wg = ctx.createLinearGradient(0, 0, 0, h);
+    wg.addColorStop(0, `rgba(255, 176, 92, ${(warmA * 0.5).toFixed(3)})`);
+    wg.addColorStop(1, `rgba(255, 132, 58, ${warmA.toFixed(3)})`);
+    ctx.fillStyle = wg;
+    ctx.fillRect(0, 0, w, h);
+  }
+
   const moonSky = pal.night ? skyMoon(w, h, preset) : null;
-  const sx = moonSky ? moonSky.x : w * (0.5 + (pal.sunX || 0) * 0.36);
-  const sy = moonSky ? moonSky.y : h * (w < 560 ? 0.24 : 0.14);
+  const sunXBase = w * (0.5 + (pal.sunX || 0) * 0.36);
+  // والشمس بتتحرك ناحية الشمال وهي بتنزل، عشان تبان ومتغطيش شريط الوقت
+  const sx = moonSky ? moonSky.x : w * (0.84 - (1 - Math.max(0, Math.min(1, prog))) * 0.42);
+  // الشمس بتنزل في السما كل ما الوقت يعدّي: prog=1 أول النهار، 0 عند الغروب
+  const sunBase = h * (w < 560 ? 0.18 : 0.15);
+  const sy = moonSky ? moonSky.y : sunBase + (1 - Math.max(0, Math.min(1, prog))) * h * 0.10;
 
   // ليل: نجوم وقمر بدل الشمس
   if (pal.night) {
@@ -2262,10 +2276,19 @@ export function drawSky(ctx, w, h, preset, t = 0) {
   rg.addColorStop(1, `rgba(${warm}, 0)`);
   ctx.fillStyle = rg;
   ctx.fillRect(0, 0, w, h);
-  ctx.fillStyle = preset === 'dawn' ? 'rgba(255, 246, 214, .92)' : 'rgba(255, 248, 220, .8)';
+  // قرص الشمس: أكبر وأغمق من الأول عشان يبان — والخطر الأساسي في اللعبة لازم يتشاف
+  const sunR = Math.min(w, h) * (preset === 'dawn' ? 0.085 : 0.075);
+  const sunG = ctx.createRadialGradient(sx, sy - sunR * 0.25, sunR * 0.15, sx, sy, sunR);
+  sunG.addColorStop(0, 'rgba(255, 249, 219, .99)');
+  sunG.addColorStop(0.55, 'rgba(255, 214, 122, .98)');
+  sunG.addColorStop(1, 'rgba(244, 168, 62, .96)');
+  ctx.fillStyle = sunG;
   ctx.beginPath();
-  ctx.arc(sx, sy, Math.min(w, h) * (preset === 'dawn' ? 0.055 : 0.045), 0, Math.PI * 2);
+  ctx.arc(sx, sy, sunR, 0, Math.PI * 2);
   ctx.fill();
+  ctx.strokeStyle = 'rgba(203, 126, 34, .55)';
+  ctx.lineWidth = Math.max(1.5, sunR * 0.09);
+  ctx.stroke();
 }
 
 /** فراشات نور طايرة فوق الحقول في الليل. */
