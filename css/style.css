@@ -639,8 +639,8 @@ body.water-open .hint { bottom: calc(170px + env(safe-area-inset-bottom)); }
   font-size:13px; color:#4a3a28; box-shadow:0 4px 14px rgba(74,51,32,.12);
 }
 .clock-sun{font-size:14px;line-height:1}
-.clock-bar{width:74px;height:6px;border-radius:999px;background:rgba(122,88,48,.18);overflow:hidden;display:block}
-.clock-bar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#E9A23B,#C4471F);transition:width .25s linear}
+.clock-bar{width:74px;height:6px;border-radius:999px;background:rgba(122,88,48,.18);overflow:hidden;display:block;direction:ltr}
+.clock-bar i{display:block;height:100%;width:100%;margin:0;background:linear-gradient(270deg,#E9A23B,#C4471F);transition:width .25s linear}
 .clock-num{font-variant-numeric:tabular-nums;min-width:38px;text-align:center}
 .clock.late .clock-num{color:#B3341A;font-weight:700}
 

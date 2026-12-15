@@ -1832,7 +1832,8 @@ function renderClock() {
   fill.style.width = (pct * 100).toFixed(1) + '%';
   const m = Math.floor(left / 60);
   const sec = Math.floor(left % 60);
-  num.textContent = arabicNum(m) + ':' + arabicNum(String(sec).padStart(2, '0'));
+  // أرقام العدّاد لاتينية: «٠» العربي-الهندي نقطة، فـ«٤:٠٩» بتتقري «٤:.٩»
+  num.textContent = m + ':' + String(sec).padStart(2, '0');
   box.classList.toggle('late', left < 45);
 }
 
