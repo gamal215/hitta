@@ -6,7 +6,7 @@
  * a house ringed by five houses becomes a mosque, a house among fields becomes
  * a mill, a field by the water grows palms.
  *
- * No dependencies, no build step. MIT © جمال أيمن
+ * No dependencies, no build step. MIT © جمال أيمن ٢٠٢٦
  */
 
 export const EMPTY = '.';
